@@ -6,7 +6,9 @@ and usage. Shared by Patchbay and Robot Log Analyzer.
 
 Running an agent stays with each app for now; what the harness offers for that
 is the plumbing both need: starting a CLI on Windows as well, the environment
-to start it in, and Claude's usage-limit hold.
+to start it in, Claude's usage-limit hold, reading what a run of either agent
+says as it goes into the same events, and the rules agy's permission settings
+take.
 
 ## Install
 
@@ -66,6 +68,57 @@ no shell PATH to find it by — then the PATH.
 On the PATH, Windows' launcher scripts (`claude.cmd`, as npm installs it) are
 found too, after a folder's program. `spawnAgent` and `runCommand` start one
 through cmd; the Agent SDK is handed the program or `cli.js` the script names.
+
+### A run, as it goes
+
+`claudeStreamReader` and `agyStreamReader` read what a run says into the same
+events, so an app maps one set of events, whichever agent ran:
+
+```ts
+import { agyStreamReader, claudeStreamReader, runCommand } from '@dawnlit/agent-harness';
+
+const reader = id === 'claude' ? claudeStreamReader() : agyStreamReader(); // one for each run
+await runCommand(exe, ['--output-format', 'stream-json', /* … */], {
+    input: prompt,
+    onLine: (line) => {
+        for (const event of reader.read(line)) {
+            // init · delta (a block so far: text, thinking or a tool's input) ·
+            // text · thinking (a block, whole) · tool-call · tool-result ·
+            // result (ok, error, structured, usage, denied)
+        }
+    },
+});
+reader.sessionId; // to resume it by: Claude's --resume, agy's --conversation
+```
+
+- **Claude:** the lines `--output-format stream-json --verbose` prints, with
+  `--include-partial-messages` for deltas, or the messages the Agent SDK's
+  `query()` yields, which are the same objects. A subagent's deltas are left
+  out, as they would interleave with the run's own.
+- **agy:** it has no SDK, so a run is read from what it prints. A step ends in
+  DONE or ERROR, and a reply that ends in ERROR keeps its text. A tool call's
+  `input` leaves out the `toolAction` and `toolSummary` agy adds for its own
+  UI, and `call_mcp_tool` names its server, tool and arguments as `mcp`.
+
+What went wrong is always text: an error agy gives as an object, Claude's
+`errors`, or the API error a Claude run that "succeeded" reports as its result.
+
+### agy's settings
+
+`agyHome()` is where agy keeps its files, and `agySettingsFile()` the settings
+it reads on every run, where each MCP tool a headless run calls needs a rule.
+`agyRule` writes the rules its permission settings take:
+
+```ts
+agyRule.command();                    // 'command(*)'
+agyRule.mcp('app_email', 'draft');    // 'mcp(app_email/draft)'
+agyRule.web();                        // ['read_url(*)', 'execute_url(*)', 'download_url(*)']
+agyRule.writeIn(folder);              // a write_file(<folder>/) rule for each spelling of it
+```
+
+agy matches a rule against the path as the disk spells it, so `writeIn` rules
+each spelling `pathSpellings` gives: as written, with a link followed, and with
+a Windows short name (`PROGRA~1`) in full.
 
 ### Claude
 

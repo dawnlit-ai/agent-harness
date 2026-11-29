@@ -20,6 +20,15 @@ export { AGY_NOT_INSTALLED, agyQuotaGroup } from './agy.js';
 export { AGY_LEVELS, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
 export type { AgyChoice } from './agyModels.js';
 
+// What a run says as it goes, read into the same events from either agent.
+export { agyStreamReader } from './agyStream.js';
+export { claudeStreamReader } from './claudeStream.js';
+export type { AgentEvent, AgentResult, AgentStreamReader, AgentToolCall, AgentUsage } from './events.js';
+
+// agy's own files, and the rules its permission settings take.
+export { agyHome, agyRule, agySettingsFile } from './agyConfig.js';
+export { pathSpellings } from './spellings.js';
+
 // Starting an agent's CLI, Windows' launcher scripts included.
 export { agentEnv, killTree, runCommand, spawnAgent } from './command.js';
 export type { CommandOptions, Exited, SpawnAgentOptions } from './command.js';

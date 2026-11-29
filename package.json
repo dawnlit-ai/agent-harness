@@ -1,6 +1,6 @@
 {
   "name": "@dawnlit/agent-harness",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The agent CLIs installed on this computer — Claude Code and the Antigravity CLI — found, and asked for their version, sign-in, models and usage.",
   "license": "Apache-2.0",
   "author": "Dawnlit",
