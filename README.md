@@ -1,14 +1,26 @@
 # @dawnlit/agent-harness
 
-The agent CLIs installed on this computer — Claude Code (`claude`) and the
-Antigravity CLI (`agy`) — found, and asked for their version, sign-in, models
-and usage. Shared by Patchbay and Robot Log Analyzer.
+For any app that works through the agent CLIs a user has installed — Claude
+Code (`claude`) and the Antigravity CLI (`agy`) — rather than calling a model's
+API itself: a desktop app, a server on someone's own machine, a tool of their
+own. The harness finds each CLI, asks it how it stands, starts it, and reads
+what a run says as it goes.
 
-Running an agent stays with each app for now; what the harness offers for that
-is the plumbing both need: starting a CLI on Windows as well, the environment
-to start it in, Claude's usage-limit hold, reading what a run of either agent
-says as it goes into the same events, and the rules agy's permission settings
-take.
+What a run is for — its prompt, its tools, what it may touch — is the app's.
+The harness is what every such app needs around a run, and where the CLIs
+differ:
+
+- **Finding and checking:** where each CLI is installed, its version and
+  sign-in, the models it offers, and how much of its plan is used.
+- **Starting:** a CLI started the same way on Windows, macOS and Linux, npm's
+  launcher scripts included, without a parent Claude Code session's variables
+  and with the tool folders an app opened from the Finder lacks.
+- **Reading a run:** Claude's output and agy's, read into the same events.
+- **Each agent's own rules:** Claude's usage limit, which holds every run alike,
+  agy's quota groups, its model levels and its permission rules.
+
+The calls and events are the same for every agent, so an app written against
+them works with each agent the harness supports, and with the next one it adds.
 
 ## Install
 
