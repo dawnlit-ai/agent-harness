@@ -9,12 +9,13 @@ import type { SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
 import {
     CLAUDE_NOT_INSTALLED,
     CLAUDE_SDK_NOT_INSTALLED,
-    claudeStatus,
+    claudeAgent,
     planUsage,
     sdkExecutable,
     signedInAs,
 } from '../dist/claude.js';
 import { holdUsage, usageHeldUntil, usageLimit, waitForUsage } from '../dist/claudeLimit.js';
+import { createAgentHarness } from '../dist/index.js';
 import { isWindows, tempDir } from './support.ts';
 
 /** A usage answer with these limits; planUsage reads nothing else of it. */
@@ -45,8 +46,10 @@ test('planUsage: the limits that carry a figure, per-model weeks after the rest'
     assert.deepEqual(planUsage(null), []);
 });
 
-test('claudeStatus: with no binary, says how to install it', async () => {
-    assert.deepEqual(await claudeStatus(null), {
+test('claude: found nowhere, its status says how to install it', async () => {
+    // Claude as the harness knows it, but by a name nothing on this computer has.
+    const harness = createAgentHarness({agents: [{...claudeAgent, command: 'claude-not-installed-here'}]});
+    assert.deepEqual(await harness.status('claude'), {
         id: 'claude',
         name: 'Claude Code',
         executable: '',
@@ -55,25 +58,26 @@ test('claudeStatus: with no binary, says how to install it', async () => {
         detail: CLAUDE_NOT_INSTALLED,
         usage: [],
     });
+    await assert.rejects(harness.models('claude'), {message: CLAUDE_NOT_INSTALLED});
 });
 
-test('claudeStatus: a binary that is not there is reported, not thrown', async () => {
+test('claude: a binary that is not there is reported, not thrown', async () => {
     const missing = join(tempDir(), isWindows ? 'claude.exe' : 'claude');
-    const status = await claudeStatus(missing);
-    assert.equal(status.ready, false);
-    assert.equal(status.version, null);
-    assert.match(status.detail, /Not found at|did not start/);
+    const check = await claudeAgent.check(missing);
+    assert.equal(check.ready, false);
+    assert.equal(check.version, null);
+    assert.match(check.detail, /Not found at|did not start/);
 });
 
-test('claudeStatus: an app without the Agent SDK is told to install it', async () => {
+test('claude: an app without the Agent SDK is told to install it', async () => {
     // The package copied where no node_modules is found from, as in an app that has no SDK.
     const dir = tempDir();
     cpSync(new URL('../dist', import.meta.url), join(dir, 'dist'), {recursive: true});
     writeFileSync(join(dir, 'package.json'), '{"type": "module"}');
     const alone = await import(pathToFileURL(join(dir, 'dist', 'claude.js')).href) as typeof import('../dist/claude.js');
-    const status = await alone.claudeStatus(process.execPath);
-    assert.equal(status.ready, false);
-    assert.equal(status.detail, CLAUDE_SDK_NOT_INSTALLED);
+    const check = await alone.claudeAgent.check(process.execPath);
+    assert.equal(check.ready, false);
+    assert.equal(check.detail, CLAUDE_SDK_NOT_INSTALLED);
     await assert.rejects(alone.claudeModels(process.execPath), {message: CLAUDE_SDK_NOT_INSTALLED});
 });
 

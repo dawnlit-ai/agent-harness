@@ -1,8 +1,10 @@
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { AgentCheck, AgentDefinition } from './agent.js';
+import { usageHeldUntil } from './claudeLimit.js';
+import { claudeStreamReader } from './claudeStream.js';
 import { agentEnv, isLauncherScript, runCommand } from './command.js';
-import { listCache } from './listCache.js';
 import { launcherTarget } from './locate.js';
-import type { AgentModel, AgentStatus, UsageWindow } from './types.js';
+import { AGENT_NAMES, type AgentModel, type UsageWindow } from './types.js';
 
 /**
  * Claude Code, asked about itself through the Claude Agent SDK: its models, who
@@ -95,9 +97,8 @@ async function askIdle<T>(exe: string, ask: (q: Query) => Promise<T>, signal?: A
     }
 }
 
-const modelList = listCache<AgentModel[]>();
-
-async function askForModels(exe: string): Promise<AgentModel[]> {
+/** The models the Claude login offers, asked of the CLI so the list never goes stale. */
+export async function claudeModels(exe: string): Promise<AgentModel[]> {
     const models = await askIdle(exe, (q) => q.supportedModels());
     return models.map((m) => ({
         id: m.value,
@@ -106,11 +107,6 @@ async function askForModels(exe: string): Promise<AgentModel[]> {
         ...(m.resolvedModel ? {resolvedModel: m.resolvedModel} : {}),
         efforts: m.supportsEffort ? [...(m.supportedEffortLevels ?? [])] : [],
     }));
-}
-
-/** The models the Claude login offers, asked of the CLI so the list never goes stale. */
-export function claudeModels(exe: string, refresh = false): Promise<AgentModel[]> {
-    return modelList.get(exe, () => askForModels(exe), refresh);
 }
 
 /** "2.1.288" from `claude --version`'s "2.1.288 (Claude Code)". */
@@ -191,10 +187,8 @@ export async function claudeUsage(exe: string, signal?: AbortSignal): Promise<Us
     return planUsage(await askIdle(exe, askUsage, signal));
 }
 
-/** The binary a run would start, its version, whether it is signed in, and its plan's usage — asked as a run would. */
-export async function claudeStatus(exe: string | null): Promise<AgentStatus> {
-    const base = {id: 'claude', name: 'Claude Code', executable: exe ?? ''} as const;
-    if (!exe) return {...base, version: null, ready: false, detail: CLAUDE_NOT_INSTALLED, usage: []};
+/** Its version, whether it is signed in, and its plan's usage — asked as a run would. */
+export async function claudeCheck(exe: string): Promise<AgentCheck> {
     const asked = askIdle(exe, async (q) => {
         const account = await q.accountInfo();
         const usage = signedInAs(account) ? await askUsage(q) : null;
@@ -208,7 +202,6 @@ export async function claudeStatus(exe: string | null): Promise<AgentStatus> {
         const noSdk = answer.message === CLAUDE_SDK_NOT_INSTALLED;
         const missing = /ENOENT|not found/i.test(answer.message);
         return {
-            ...base,
             version,
             ready: false,
             detail: noSdk ? answer.message : missing ? `Not found at ${exe}.` : `It did not start: ${answer.message}`,
@@ -217,10 +210,21 @@ export async function claudeStatus(exe: string | null): Promise<AgentStatus> {
     }
     const who = signedInAs(answer.account);
     return {
-        ...base,
         version,
         ready: who !== null,
         detail: who ?? 'Not signed in. Run claude in a terminal and sign in with /login.',
         usage: planUsage(answer.usage),
     };
 }
+
+/** Claude Code, as the harness knows it. Its usage limit belongs to the login, so it holds every model alike. */
+export const claudeAgent: AgentDefinition = {
+    id: 'claude',
+    name: AGENT_NAMES.claude,
+    notInstalled: CLAUDE_NOT_INSTALLED,
+    check: claudeCheck,
+    models: claudeModels,
+    usage: (exe, {signal}) => claudeUsage(exe, signal),
+    heldUntil: () => usageHeldUntil(),
+    reader: claudeStreamReader,
+};

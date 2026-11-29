@@ -1,10 +1,10 @@
 // Asks the agents installed on this computer about themselves, as an app would:
 // where each is, its version, sign-in, usage and models. Nothing runs on a model.
-import { AGENT_IDS, createAgentHarness } from '../dist/index.js';
+import { createAgentHarness } from '../dist/index.js';
 
 const harness = createAgentHarness();
 
-for (const id of AGENT_IDS) {
+for (const {id} of harness.agents()) {
     const started = Date.now();
     const status = await harness.status(id);
     console.log(`\n${status.name}: ${status.ready ? 'ready' : 'not ready'} (${Date.now() - started} ms)`);

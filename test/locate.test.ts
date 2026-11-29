@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 
-import { locateAgent } from '../dist/locate.js';
+import { locateAgent } from '../dist/index.js';
 import { isWindows, tempDir } from './support.ts';
 
 const touch = (...parts: string[]): string => {
@@ -56,4 +56,30 @@ test('locateAgent: null when it is nowhere, and a folder by its name is not it',
     mkdirSync(join(bin, isWindows ? 'claude.exe' : 'claude'));
     assert.equal(locateAgent('claude', {home, env: {PATH: bin}}), null);
     assert.equal(locateAgent('claude', {home, env: {}}), null);
+});
+
+/** An agent an app adds, by a name no system-wide install has. */
+const added = {id: 'my-agent', command: 'my-agent-cli'};
+const binary = (dir: string, name = 'my-agent-cli'): string => touch(dir, isWindows ? `${name}.exe` : name);
+
+test('locateAgent: an added agent, where its own installer puts it, then where most installers do, then the PATH', () => {
+    const home = tempDir();
+    const bin = tempDir();
+    const onPath = binary(bin);
+    assert.equal(locateAgent(added, {home, env: {PATH: bin}}), onPath);
+    const common = binary(join(home, '.local', 'bin'));
+    assert.equal(locateAgent(added, {home, env: {PATH: bin}}), common);
+    const own = binary(tempDir());
+    assert.equal(locateAgent({...added, installPaths: () => [own]}, {home, env: {PATH: bin}}), own);
+});
+
+test('locateAgent: an added agent is looked for by its id when it names no command', () => {
+    const home = tempDir();
+    const bin = tempDir();
+    const found = binary(bin, 'my-agent');
+    assert.equal(locateAgent({id: 'my-agent'}, {home, env: {PATH: bin}}), found);
+});
+
+test('locateAgent: a built-in agent it does not know is refused', () => {
+    assert.throws(() => locateAgent('jev' as 'claude'), /no agent "jev"/);
 });

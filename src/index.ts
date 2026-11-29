@@ -6,12 +6,17 @@
 export { createAgentHarness } from './harness.js';
 export type { AgentHarness, HarnessHost } from './harness.js';
 
+// An agent CLI as the harness is taught it: the built-in ones, and the shape an app's own takes.
+export type { AgentCheck, AgentDefinition } from './agent.js';
+export { claudeAgent } from './claude.js';
+export { agyAgent } from './agy.js';
+
 // What it answers in.
 export { AGENT_IDS, AGENT_NAMES } from './types.js';
-export type { AgentId, AgentModel, AgentStatus, UsageWindow } from './types.js';
+export type { AgentId, AgentModel, AgentStatus, BuiltInAgentId, UsageWindow } from './types.js';
 
 // Finding an agent without a harness, and what to say when it is not there.
-export { locateAgent } from './locate.js';
+export { locateAgent } from './builtIns.js';
 export type { LocateOptions } from './locate.js';
 export { CLAUDE_NOT_INSTALLED, CLAUDE_SDK_NOT_INSTALLED, sdkExecutable } from './claude.js';
 export { AGY_NOT_INSTALLED, agyQuotaGroup } from './agy.js';

@@ -1,11 +1,18 @@
-import { AGY_NOT_INSTALLED, agyHeldUntil, agyModels, agyStatus, agyUsage } from './agy.js';
-import { CLAUDE_NOT_INSTALLED, claudeModels, claudeStatus, claudeUsage } from './claude.js';
-import { usageHeldUntil } from './claudeLimit.js';
-import { locateAgent } from './locate.js';
+import type { AgentDefinition } from './agent.js';
+import { BUILT_IN_AGENTS } from './builtIns.js';
+import type { AgentStreamReader } from './events.js';
+import { type ListCache, listCache } from './listCache.js';
+import { findAgent } from './locate.js';
 import type { AgentId, AgentModel, AgentStatus, UsageWindow } from './types.js';
 
 /** What the harness takes from the app around it. */
 export interface HarnessHost {
+    /**
+     * Agents the app adds to the built-in ones, listed after them. One with a
+     * built-in agent's id takes its place.
+     */
+    agents?: readonly AgentDefinition[];
+
     /**
      * The binary the app names for the agent — from its settings, say. Empty or
      * absent, it is looked for where the agent's installer puts it, then on the PATH.
@@ -14,8 +21,14 @@ export interface HarnessHost {
 }
 
 export interface AgentHarness {
+    /** Each agent the harness knows, built-in ones first: what to list in Settings. */
+    agents(): { id: AgentId; name: string }[];
+
     /** The binary a run of the agent would start: the one the app names, else the one found. Null when there is none. */
     locate(id: AgentId): string | null;
+
+    /** Where the agent is installed, whatever path the app names. Null when it is nowhere. */
+    detect(id: AgentId): string | null;
 
     /**
      * The models the agent offers, asked of it and reused for ten minutes, or
@@ -32,8 +45,8 @@ export interface AgentHarness {
 
     /**
      * The agent's version, sign-in and usage, asked of it now. A check of it
-     * already under way is joined rather than started again. Never rejects: what
-     * went wrong is the detail.
+     * already under way is joined rather than started again. Never rejects for a
+     * known agent: what went wrong is the detail.
      */
     status(id: AgentId): Promise<AgentStatus>;
 
@@ -53,62 +66,105 @@ export interface AgentHarness {
      * holds every model alike; agy's belongs to a group of models.
      */
     heldUntil(id: AgentId, model: string): number;
+
+    /** A reader for one run of the agent: what it prints, read into the same events as every agent's. */
+    reader(id: AgentId): AgentStreamReader;
 }
 
-const notInstalled = (id: AgentId): Error => new Error(id === 'claude' ? CLAUDE_NOT_INSTALLED : AGY_NOT_INSTALLED);
-
-function known(id: string): asserts id is AgentId {
-    if (id !== 'claude' && id !== 'agy') throw new Error(`There is no agent "${id}".`);
-}
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
-    const locate = (id: AgentId): string | null => {
-        known(id);
-        return host.executable?.(id)?.trim() || locateAgent(id);
+    // A Map keeps a built-in agent's place when one the app adds takes it.
+    const known = new Map<AgentId, AgentDefinition>();
+    for (const agent of [...BUILT_IN_AGENTS, ...(host.agents ?? [])]) known.set(agent.id, agent);
+
+    const agentOf = (id: AgentId): AgentDefinition => {
+        const agent = known.get(id);
+        if (!agent) throw new Error(`There is no agent "${id}".`);
+        return agent;
     };
 
+    const notInstalled = (agent: AgentDefinition): string =>
+        agent.notInstalled ?? `${agent.name} is not installed: it is neither where its installer puts it nor on the PATH.`;
+
+    const locate = (id: AgentId): string | null => {
+        const agent = agentOf(id);
+        return host.executable?.(id)?.trim() || findAgent(agent);
+    };
+
+    /** The agent and the binary to ask, or a rejection saying it is not installed. */
+    const found = (id: AgentId): { agent: AgentDefinition; exe: string } => {
+        const agent = agentOf(id);
+        const exe = locate(id);
+        if (!exe) throw new Error(notInstalled(agent));
+        return {agent, exe};
+    };
+
+    /** Each agent's model list, reused while it is fresh. */
+    const lists = new Map<AgentId, ListCache<AgentModel[]>>();
+    const listOf = (id: AgentId): ListCache<AgentModel[]> => {
+        let list = lists.get(id);
+        if (!list) lists.set(id, (list = listCache<AgentModel[]>()));
+        return list;
+    };
+
+    /** How the agent stands at `exe`, never a rejection. */
+    async function check(agent: AgentDefinition, exe: string | null): Promise<AgentStatus> {
+        const base = {id: agent.id, name: agent.name, executable: exe ?? ''};
+        if (!exe) return {...base, version: null, ready: false, detail: notInstalled(agent), usage: []};
+        try {
+            const {version, ready, detail, usage = [], models} = await agent.check(exe);
+            if (models) listOf(agent.id).set(exe, models);
+            return {...base, version, ready, detail, usage};
+        } catch (e) {
+            return {...base, version: null, ready: false, detail: messageOf(e), usage: []};
+        }
+    }
+
     const checking = new Map<AgentId, Promise<AgentStatus>>();
-    const found = new Map<AgentId, AgentStatus>();
+    const last = new Map<AgentId, AgentStatus>();
 
     return {
+        agents: () => [...known.values()].map(({id, name}) => ({id, name})),
         locate,
+        detect: (id) => findAgent(agentOf(id)),
         models: async (id, {refresh = false} = {}) => {
-            const exe = locate(id);
-            if (!exe) throw notInstalled(id);
-            return id === 'claude' ? claudeModels(exe, refresh) : agyModels(exe, refresh);
+            const {agent, exe} = found(id);
+            const ask = agent.models;
+            return ask ? listOf(id).get(exe, () => ask(exe), refresh) : [];
         },
         usage: async (id, {signal} = {}) => {
-            const exe = locate(id);
-            if (!exe) throw notInstalled(id);
-            return id === 'claude' ? claudeUsage(exe, signal) : agyUsage(exe, signal);
+            const {agent, exe} = found(id);
+            return agent.usage ? agent.usage(exe, signal ? {signal} : {}) : [];
         },
         status: (id) => {
+            let agent: AgentDefinition;
             try {
-                known(id);
+                agent = agentOf(id);
             } catch (e) {
                 return Promise.reject(e);
             }
             const under = checking.get(id);
             if (under) return under;
-            const exe = locate(id);
-            const check = (id === 'claude' ? claudeStatus(exe) : agyStatus(exe))
+            const asked = check(agent, locate(id))
                 .then((status) => {
-                    found.set(id, status);
+                    last.set(id, status);
                     return status;
                 })
                 .finally(() => checking.delete(id));
-            checking.set(id, check);
-            return check;
+            checking.set(id, asked);
+            return asked;
         },
-        lastStatus: (id) => found.get(id) ?? null,
+        lastStatus: (id) => last.get(id) ?? null,
         test: async (id, executable) => {
-            known(id);
-            const exe = executable.trim() || locateAgent(id);
-            return id === 'claude' ? claudeStatus(exe) : agyStatus(exe);
+            const agent = agentOf(id);
+            return check(agent, executable.trim() || findAgent(agent));
         },
-        heldUntil: (id, model) => {
-            known(id);
-            return id === 'claude' ? usageHeldUntil() : agyHeldUntil(model);
+        heldUntil: (id, model) => agentOf(id).heldUntil?.(model) ?? 0,
+        reader: (id) => {
+            const agent = agentOf(id);
+            if (!agent.reader) throw new Error(`${agent.name} has no reader for its runs.`);
+            return agent.reader();
         },
     };
 }

@@ -1,8 +1,10 @@
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AgentCheck, AgentDefinition } from './agent.js';
 import { parseAgyModels } from './agyModels.js';
+import { agyStreamReader } from './agyStream.js';
 import { type Exited, runCommand } from './command.js';
-import { listCache } from './listCache.js';
-import type { AgentModel, AgentStatus, UsageWindow } from './types.js';
+import { AGENT_NAMES, type AgentModel, type UsageWindow } from './types.js';
 
 /**
  * The Antigravity CLI (`agy`), asked about itself: its models — Gemini, and the
@@ -34,8 +36,6 @@ function unreachable(e: unknown, exe: string, timeoutMs: number): string {
     return error.message;
 }
 
-const modelList = listCache<AgentModel[]>();
-
 /** The models agy offers, or what agy says is in the way — not signed in, say. */
 async function askForModels(exe: string, signal: AbortSignal): Promise<AgentModel[]> {
     const lines: string[] = [];
@@ -47,14 +47,10 @@ async function askForModels(exe: string, signal: AbortSignal): Promise<AgentMode
 }
 
 /** The models agy offers. Rejects, saying why, when it cannot list them. */
-export function agyModels(exe: string, refresh = false): Promise<AgentModel[]> {
-    return modelList.get(
-        exe,
-        () => askForModels(exe, AbortSignal.timeout(LIST_TIMEOUT_MS)).catch((e: unknown) => {
-            throw new Error(unreachable(e, exe, LIST_TIMEOUT_MS));
-        }),
-        refresh,
-    );
+export function agyModels(exe: string): Promise<AgentModel[]> {
+    return askForModels(exe, AbortSignal.timeout(LIST_TIMEOUT_MS)).catch((e: unknown) => {
+        throw new Error(unreachable(e, exe, LIST_TIMEOUT_MS));
+    });
 }
 
 /** One group of models sharing a quota, as `agy -p /usage --output-format json` answers it. */
@@ -185,10 +181,8 @@ async function askForVersion(exe: string, signal: AbortSignal): Promise<string |
     return said[0]?.trim() || null;
 }
 
-/** The binary a run would start, its version, whether it is signed in, and its quota. */
-export async function agyStatus(exe: string | null): Promise<AgentStatus> {
-    const base = {id: 'agy', name: 'Antigravity CLI', executable: exe ?? ''} as const;
-    if (!exe) return {...base, version: null, ready: false, detail: AGY_NOT_INSTALLED, usage: []};
+/** Its version, whether it is signed in, its quota, and the models it lists on the way. */
+export async function agyCheck(exe: string): Promise<AgentCheck> {
     const timeout = AbortSignal.timeout(STATUS_TIMEOUT_MS);
     // All three at once, as each takes a second or two. Only a signed-in agy lists
     // its models, and the quota is asked before that is known, so a model list that
@@ -199,13 +193,11 @@ export async function agyStatus(exe: string | null): Promise<AgentStatus> {
     const usage = agyUsage(exe, AbortSignal.any([timeout, signedOut.signal])).catch((): UsageWindow[] => []);
     try {
         const [said, offered] = await Promise.all([version, models]);
-        modelList.set(exe, offered);
         const count = `${offered.length} model${offered.length === 1 ? '' : 's'} on offer`;
-        return {...base, version: said, ready: true, detail: `Signed in · ${count}`, usage: await usage};
+        return {version: said, ready: true, detail: `Signed in · ${count}`, usage: await usage, models: offered};
     } catch (e) {
         signedOut.abort();
         return {
-            ...base,
             version: await version.catch(() => null),
             ready: false,
             detail: unreachable(e, exe, STATUS_TIMEOUT_MS),
@@ -213,3 +205,21 @@ export async function agyStatus(exe: string | null): Promise<AgentStatus> {
         };
     }
 }
+
+/**
+ * The Antigravity CLI, as the harness knows it. Its quota belongs to a group of
+ * models, so a model is held only while its group's is used up.
+ */
+export const agyAgent: AgentDefinition = {
+    id: 'agy',
+    name: AGENT_NAMES.agy,
+    // Its Windows installer's own folder, before ~/.local/bin.
+    installPaths: ({home, env}) =>
+        process.platform === 'win32' ? [join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'agy', 'bin', 'agy.exe')] : [],
+    notInstalled: AGY_NOT_INSTALLED,
+    check: agyCheck,
+    models: agyModels,
+    usage: (exe, {signal}) => agyUsage(exe, signal),
+    heldUntil: agyHeldUntil,
+    reader: agyStreamReader,
+};

@@ -3,13 +3,17 @@
  * can import them, through `@dawnlit/agent-harness/models`, as well.
  */
 
-/** The agent CLIs the harness knows: Claude Code (`claude`) and the Antigravity CLI (`agy`). */
-export type AgentId = 'claude' | 'agy';
+/** The agent CLIs built into the harness: Claude Code (`claude`) and the Antigravity CLI (`agy`). */
+export type BuiltInAgentId = 'claude' | 'agy';
 
-export const AGENT_IDS: readonly AgentId[] = ['claude', 'agy'];
+/** An agent's id: a built-in one's, or that of one the app adds. */
+export type AgentId = BuiltInAgentId | (string & {});
 
-/** What each agent is called where its status is shown. */
-export const AGENT_NAMES: Readonly<Record<AgentId, string>> = {
+/** The built-in agents, in the order the harness lists them. */
+export const AGENT_IDS: readonly BuiltInAgentId[] = ['claude', 'agy'];
+
+/** What each built-in agent is called where its status is shown. */
+export const AGENT_NAMES: Readonly<Record<BuiltInAgentId, string>> = {
     claude: 'Claude Code',
     agy: 'Antigravity CLI',
 };

@@ -1,12 +1,12 @@
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import type { AgentId } from './types.js';
+import type { AgentDefinition } from './agent.js';
 
 /**
  * Where an agent's CLI is on this computer, when the app does not name it. An
  * app opened from the Finder or the Dock has no shell PATH to find it by, so the
- * folders each installer puts it in come first, and the PATH after them.
+ * folders installers put it in come first, and the PATH after them.
  */
 
 export interface LocateOptions {
@@ -16,15 +16,10 @@ export interface LocateOptions {
     home?: string;
 }
 
-/** Where each agent's own installer puts it. */
-function installed(id: AgentId, home: string, env: NodeJS.ProcessEnv): string[] {
-    if (process.platform === 'win32') {
-        const local = env.LOCALAPPDATA || join(home, 'AppData', 'Local');
-        return id === 'claude'
-            ? [join(home, '.local', 'bin', 'claude.exe')]
-            : [join(local, 'agy', 'bin', 'agy.exe'), join(home, '.local', 'bin', 'agy.exe')];
-    }
-    return [join(home, '.local', 'bin', id), `/opt/homebrew/bin/${id}`, `/usr/local/bin/${id}`];
+/** The folders most installers put a CLI in: `~/.local/bin`, and on macOS and Linux Homebrew's and `/usr/local/bin`. */
+function commonInstallPaths(command: string, home: string): string[] {
+    if (process.platform === 'win32') return [join(home, '.local', 'bin', `${command}.exe`)];
+    return [join(home, '.local', 'bin', command), `/opt/homebrew/bin/${command}`, `/usr/local/bin/${command}`];
 }
 
 /**
@@ -47,11 +42,22 @@ function isFile(path: string): boolean {
     }
 }
 
-/** The agent's CLI where its installer put it, else the first on the PATH. Null when there is none. */
-export function locateAgent(id: AgentId, options: LocateOptions = {}): string | null {
+/**
+ * The agent's CLI where its own installer puts it, else where most installers
+ * do, else the first on the PATH. Null when there is none.
+ */
+export function findAgent(
+    agent: Pick<AgentDefinition, 'id' | 'command' | 'installPaths'>,
+    options: LocateOptions = {},
+): string | null {
     const env = options.env ?? process.env;
     const home = options.home ?? homedir();
-    return [...installed(id, home, env), ...onPath(id, env)].find(isFile) ?? null;
+    const command = agent.command ?? agent.id;
+    const places = [...(agent.installPaths?.({
+        home,
+        env
+    }) ?? []), ...commonInstallPaths(command, home), ...onPath(command, env)];
+    return places.find(isFile) ?? null;
 }
 
 /**
