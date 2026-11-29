@@ -1,4 +1,4 @@
-import type { AccountInfo, Query, SDKControlGetUsageResponse, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { agentEnv, isLauncherScript, runCommand } from './command.js';
 import { listCache } from './listCache.js';
 import { launcherTarget } from './locate.js';
@@ -111,8 +111,35 @@ async function versionOf(exe: string): Promise<string | null> {
     return said[0]?.trim().split(/\s+/)[0] || null;
 }
 
+/*
+ * What is read of the Agent SDK's `AccountInfo` and of its usage answer,
+ * declared here rather than imported so the published types need no SDK: it is
+ * an optional peer, and an app without it must still typecheck. The SDK's own
+ * answers are handed to these below, so a change to them still fails the build.
+ */
+
+export interface ClaudeAccount {
+    email?: string;
+    subscriptionType?: string;
+    apiKeySource?: string;
+    apiProvider?: string;
+}
+
+/** One of the plan's limits. */
+type PlanLimit = { utilization: number | null; resets_at: string | null } | null | undefined;
+
+export interface ClaudeUsage {
+    rate_limits: {
+        five_hour?: PlanLimit;
+        seven_day?: PlanLimit;
+        seven_day_opus?: PlanLimit;
+        seven_day_sonnet?: PlanLimit;
+        model_scoped?: { display_name: string; utilization: number | null; resets_at: string | null }[];
+    } | null;
+}
+
 /** Who a run would be billed to, or null when it has nothing to sign its requests with. */
-export function signedInAs(account: AccountInfo): string | null {
+export function signedInAs(account: ClaudeAccount): string | null {
     if (account.email) return [`Signed in as ${account.email}`, account.subscriptionType].filter(Boolean).join(' · ');
     if (account.apiKeySource && account.apiKeySource !== 'none') return `Using an API key from ${account.apiKeySource}`;
     // Bedrock, Vertex and the rest sign requests with their own cloud credentials.
@@ -121,16 +148,15 @@ export function signedInAs(account: AccountInfo): string | null {
 }
 
 /** The plan's limits that carry a figure, each as "<models> · <window>". None for an API key. */
-export function planUsage(usage: SDKControlGetUsageResponse | null): UsageWindow[] {
+export function planUsage(usage: ClaudeUsage | null): UsageWindow[] {
     const limits = usage?.rate_limits;
     if (!limits) return [];
-    type Limit = { utilization: number | null; resets_at: string | null } | null | undefined;
-    const named: [string, Limit][] = [
+    const named: [string, PlanLimit][] = [
         ['All models · 5 hours', limits.five_hour],
         ['All models · week', limits.seven_day],
         ['Opus · week', limits.seven_day_opus],
         ['Sonnet · week', limits.seven_day_sonnet],
-        ...(limits.model_scoped ?? []).map((m): [string, Limit] => [`${m.display_name} · week`, m]),
+        ...(limits.model_scoped ?? []).map((m): [string, PlanLimit] => [`${m.display_name} · week`, m]),
     ];
     return named.flatMap(([label, limit]) =>
         limit && limit.utilization !== null
@@ -140,7 +166,7 @@ export function planUsage(usage: SDKControlGetUsageResponse | null): UsageWindow
 }
 
 /** Experimental in the SDK, so a CLI that cannot answer it just shows no usage. */
-const askUsage = (q: Query): Promise<SDKControlGetUsageResponse | null> =>
+const askUsage = (q: Query): Promise<ClaudeUsage | null> =>
     q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({skipBehaviors: true}).catch(() => null);
 
 /** The plan's usage as it stands. */

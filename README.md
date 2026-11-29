@@ -8,6 +8,16 @@ Running an agent stays with each app for now; what the harness offers for that
 is the plumbing both need: starting a CLI on Windows as well, the environment
 to start it in, and Claude's usage-limit hold.
 
+## Install
+
+```sh
+npm install @dawnlit/agent-harness
+npm install @anthropic-ai/claude-agent-sdk # only to ask Claude Code; agy needs nothing
+```
+
+Requires Node 24 or later. The agents are not included: the harness finds the
+ones installed on the computer.
+
 ## Use
 
 ```ts
@@ -31,8 +41,8 @@ harness.heldUntil('agy', 'claude-opus-5-5'); // when that model's quota is back,
   saying why, when the agent is not installed or not signed in.
 - `status` never rejects: what went wrong is its `detail`. A check already
   under way is joined, and `lastStatus` gives the last one found.
-- Model ids are the agent's own. agy lists each leveled model once per level (`gemini-4-argon-high`); the harness gives
-  it once (`gemini-4-argon`) with
+- Model ids are the agent's own. agy lists each leveled model once per level
+  (`gemini-4-argon-high`); the harness gives it once (`gemini-4-argon`) with
   its levels as `efforts` and `effortRequired: true`. `resolveAgyChoice` turns
   a stored `(model, effort)` pair — an old `<id>-<level>` one too — into what
   `agy --model` and `--effort` take.
@@ -71,9 +81,9 @@ npm run typecheck # the sources, the tests and the smoke script
 npm run smoke     # ask the agents installed here; nothing runs on a model
 ```
 
-The tests and the smoke script are TypeScript too, run as they are by Node's own type stripping (Node 22.18 or later)
-against the built `dist`, so they check the published types as well. They
-are typechecked with `tsconfig.test.json`.
+The tests and the smoke script are TypeScript too, run as they are by Node's
+own type stripping against the built `dist`, so they check the published types
+as well. They are typechecked with `tsconfig.test.json`.
 
 The package is ESM, built by `tsc` into `dist`. An app links it with
 `"@dawnlit/agent-harness": "file:../agent-harness"`.

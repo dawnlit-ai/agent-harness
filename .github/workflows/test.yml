@@ -1,0 +1,28 @@
+name: Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Windows runs what only Windows has: launcher scripts (claude.cmd) started
+    # through cmd with each argument whole, npm's shims followed for the Agent
+    # SDK, agy's installer folder and Windows' Path spelling. macOS and Linux run
+    # the rest, against a stand-in agy started as a real process.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, macos-latest, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
