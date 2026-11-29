@@ -1,11 +1,19 @@
 // What Claude's answers about itself read as, and its usage limit.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import type { SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk';
-import { CLAUDE_NOT_INSTALLED, claudeStatus, planUsage, sdkExecutable, signedInAs } from '../dist/claude.js';
+import {
+    CLAUDE_NOT_INSTALLED,
+    CLAUDE_SDK_NOT_INSTALLED,
+    claudeStatus,
+    planUsage,
+    sdkExecutable,
+    signedInAs,
+} from '../dist/claude.js';
 import { holdUsage, usageHeldUntil, usageLimit, waitForUsage } from '../dist/claudeLimit.js';
 import { isWindows, tempDir } from './support.ts';
 
@@ -55,6 +63,18 @@ test('claudeStatus: a binary that is not there is reported, not thrown', async (
     assert.equal(status.ready, false);
     assert.equal(status.version, null);
     assert.match(status.detail, /Not found at|did not start/);
+});
+
+test('claudeStatus: an app without the Agent SDK is told to install it', async () => {
+    // The package copied where no node_modules is found from, as in an app that has no SDK.
+    const dir = tempDir();
+    cpSync(new URL('../dist', import.meta.url), join(dir, 'dist'), {recursive: true});
+    writeFileSync(join(dir, 'package.json'), '{"type": "module"}');
+    const alone = await import(pathToFileURL(join(dir, 'dist', 'claude.js')).href) as typeof import('../dist/claude.js');
+    const status = await alone.claudeStatus(process.execPath);
+    assert.equal(status.ready, false);
+    assert.equal(status.detail, CLAUDE_SDK_NOT_INSTALLED);
+    await assert.rejects(alone.claudeModels(process.execPath), {message: CLAUDE_SDK_NOT_INSTALLED});
 });
 
 test('sdkExecutable: npm\'s launcher script is followed to what it starts', {skip: !isWindows && 'launcher scripts are Windows\''}, () => {

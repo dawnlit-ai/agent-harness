@@ -12,11 +12,12 @@ to start it in, and Claude's usage-limit hold.
 
 ```sh
 npm install @dawnlit/agent-harness
-npm install @anthropic-ai/claude-agent-sdk # only to ask Claude Code; agy needs nothing
+npm install @anthropic-ai/claude-agent-sdk@latest # only to ask Claude Code; agy needs nothing
 ```
 
-Requires Node 24 or later. The agents are not included: the harness finds the
-ones installed on the computer.
+Requires Node 24 or later. Use the latest Agent SDK: the harness is not tied to
+a version of it. The agents are not included: the harness finds the ones
+installed on the computer.
 
 ## Use
 
@@ -69,8 +70,10 @@ through cmd; the Agent SDK is handed the program or `cli.js` the script names.
 ### Claude
 
 Claude's models, sign-in and plan usage are asked of the CLI through the
-Claude Agent SDK, in a session that runs no turn. The SDK is a peer dependency:
-the app installs it, and without it Claude's status says it could not start.
+Claude Agent SDK, in a session that runs no turn. The SDK is an optional peer
+dependency, of any version: the app installs the latest. Without it, Claude's
+status and anything asked of Claude say to install it
+(`CLAUDE_SDK_NOT_INSTALLED`).
 
 ## Develop
 
@@ -85,8 +88,7 @@ The tests and the smoke script are TypeScript too, run as they are by Node's
 own type stripping against the built `dist`, so they check the published types
 as well. They are typechecked with `tsconfig.test.json`.
 
-The package is ESM, built by `tsc` into `dist`. An app links it with
-`"@dawnlit/agent-harness": "file:../agent-harness"`.
+The package is ESM, built by `tsc` into `dist`.
 
 ## License
 

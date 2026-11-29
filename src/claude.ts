@@ -15,6 +15,9 @@ const INSTALL_URL = 'https://code.claude.com/docs/en/setup';
 
 export const CLAUDE_NOT_INSTALLED = `Claude Code is not installed. Install it (${INSTALL_URL}), then run claude in a terminal and sign in.`;
 
+/** What Claude's status says, and what asking Claude rejects with, when the app has no Agent SDK. */
+export const CLAUDE_SDK_NOT_INSTALLED = 'The Claude Agent SDK is not installed: npm install @anthropic-ai/claude-agent-sdk@latest';
+
 /** Long enough for Claude Code's first start after it has updated itself. */
 const TIMEOUT_MS = 30_000;
 
@@ -30,9 +33,23 @@ export function sdkExecutable(exe: string): string {
     return target;
 }
 
+/** The Agent SDK, loaded the first time Claude is asked something. */
+async function loadSdk() {
+    try {
+        return await import('@anthropic-ai/claude-agent-sdk');
+    } catch (e) {
+        // Only the SDK itself missing: a package it needs, missing, is a broken install, said as Node says it.
+        const error = e as NodeJS.ErrnoException;
+        if (error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes('\'@anthropic-ai/claude-agent-sdk\'')) {
+            throw new Error(CLAUDE_SDK_NOT_INSTALLED);
+        }
+        throw e;
+    }
+}
+
 /** Asks the CLI something about itself, in a session that never runs a turn. */
 async function askIdle<T>(exe: string, ask: (q: Query) => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const {query} = await import('@anthropic-ai/claude-agent-sdk');
+    const {query} = await loadSdk();
 
     // A prompt stream that never yields: the CLI answers control requests and is
     // closed before it runs anything, so asking costs nothing.
@@ -188,12 +205,13 @@ export async function claudeStatus(exe: string | null): Promise<AgentStatus> {
         asked.catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
     ]);
     if (answer instanceof Error) {
+        const noSdk = answer.message === CLAUDE_SDK_NOT_INSTALLED;
         const missing = /ENOENT|not found/i.test(answer.message);
         return {
             ...base,
             version,
             ready: false,
-            detail: missing ? `Not found at ${exe}.` : `It did not start: ${answer.message}`,
+            detail: noSdk ? answer.message : missing ? `Not found at ${exe}.` : `It did not start: ${answer.message}`,
             usage: [],
         };
     }

@@ -60,8 +60,9 @@ export function spawnAgent(exe: string, args: readonly string[], options: SpawnA
 }
 
 /**
- * Ends the process and everything it started. On Windows a launcher's cmd, or
- * the shells and scripts an agent ran, would outlive it otherwise.
+ * Ends the process. On Windows, everything it started as well: a launcher's
+ * cmd, or the shells and scripts an agent ran, would outlive it otherwise.
+ * Elsewhere it is sent SIGTERM, and what it started is left to it to end.
  */
 export function killTree(child: ChildProcess): void {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -75,7 +76,7 @@ export function killTree(child: ChildProcess): void {
 export interface CommandOptions extends SpawnAgentOptions {
     /** Written to its stdin, which is then closed. */
     input?: string;
-    /** Aborting ends the process and its children, and rejects with an `AbortError`. */
+    /** Aborting ends the process, as `killTree` does, and rejects with an `AbortError`. */
     signal?: AbortSignal;
 
     /** Each line it writes to stdout. */
