@@ -208,9 +208,10 @@ export async function agyCheck(exe: string): Promise<AgentCheck> {
 
 /**
  * The Antigravity CLI, as the harness knows it. Its quota belongs to a group of
- * models, so a model is held only while its group's is used up.
+ * models, so a model is held only while its group's is used up. Frozen, as every
+ * harness shares it: change it by spreading it into a new definition.
  */
-export const agyAgent: AgentDefinition = {
+export const agyAgent: Readonly<AgentDefinition> = Object.freeze<AgentDefinition>({
     id: 'agy',
     name: AGENT_NAMES.agy,
     // Its Windows installer's own folder, before ~/.local/bin.
@@ -222,4 +223,4 @@ export const agyAgent: AgentDefinition = {
     usage: (exe, {signal}) => agyUsage(exe, signal),
     heldUntil: agyHeldUntil,
     reader: agyStreamReader,
-};
+});

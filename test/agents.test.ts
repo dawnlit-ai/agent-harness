@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
     type AgentDefinition,
     type AgentModel,
+    agyAgent,
     claudeAgent,
     claudeStreamReader,
     createAgentHarness,
@@ -50,6 +51,19 @@ test('agents: the built-in ones first, then the app\'s, and one with a built-in\
         {id: 'agy', name: 'Antigravity CLI'},
         {id: 'my-agent', name: 'My Agent'},
     ]);
+});
+
+test('the built-in definitions are frozen: changed in place, they throw, and spread, they change one harness', () => {
+    for (const agent of [claudeAgent, agyAgent]) {
+        assert.ok(Object.isFrozen(agent));
+        assert.throws(() => {
+            (agent as AgentDefinition).installPaths = () => [];
+        }, TypeError);
+    }
+    const nowhere = {...claudeAgent, installPaths: () => [], command: 'claude-not-installed-here'};
+    assert.equal(createAgentHarness({agents: [nowhere]}).detect('claude'), null);
+    assert.equal(createAgentHarness().agents()[0]?.name, 'Claude Code');
+    assert.equal(claudeAgent.installPaths, undefined);
 });
 
 test('status: an added agent\'s check, with which agent and where added by the harness', async () => {

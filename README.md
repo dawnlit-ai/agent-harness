@@ -190,7 +190,9 @@ its own:
 
 An agent the app adds is listed after the built-in ones. One with a built-in
 agent's id takes its place, so a built-in one can be changed by spreading it:
-`{...claudeAgent, installPaths: () => [companyPath]}`.
+`{...claudeAgent, installPaths: () => [companyPath]}`. `claudeAgent` and
+`agyAgent` themselves are frozen, as every harness shares them, so a change
+to one in place throws rather than reaching every harness.
 
 ## Develop
 

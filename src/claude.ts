@@ -217,8 +217,12 @@ export async function claudeCheck(exe: string): Promise<AgentCheck> {
     };
 }
 
-/** Claude Code, as the harness knows it. Its usage limit belongs to the login, so it holds every model alike. */
-export const claudeAgent: AgentDefinition = {
+/**
+ * Claude Code, as the harness knows it. Its usage limit belongs to the login, so
+ * it holds every model alike. Frozen, as every harness shares it: change it by
+ * spreading it into a new definition.
+ */
+export const claudeAgent: Readonly<AgentDefinition> = Object.freeze<AgentDefinition>({
     id: 'claude',
     name: AGENT_NAMES.claude,
     notInstalled: CLAUDE_NOT_INSTALLED,
@@ -227,4 +231,4 @@ export const claudeAgent: AgentDefinition = {
     usage: (exe, {signal}) => claudeUsage(exe, signal),
     heldUntil: () => usageHeldUntil(),
     reader: claudeStreamReader,
-};
+});
