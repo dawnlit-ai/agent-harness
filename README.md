@@ -41,7 +41,7 @@ import { createAgentHarness } from '@dawnlit/agent-harness';
 
 const harness = createAgentHarness({
     // The path the app's settings name, if any. Otherwise it is looked for.
-    executable: (id) => (id === 'claude' ? settings.claudePath : settings.agyPath) || undefined,
+    executable: (id) => settings.agentPaths[id] || undefined,
 });
 
 harness.agents();                           // [{ id: 'claude', name: 'Claude Code' }, { id: 'agy', … }]
@@ -61,6 +61,8 @@ harness.reader('claude');                   // a reader for one run's output: se
   lists no models gives none.
 - `status` never rejects: what went wrong is its `detail`. A check already
   under way is joined, and `lastStatus` gives the last one found.
+- Make one harness for the app and keep it: the model lists and statuses it
+  keeps are its own, not shared with another harness.
 - Model ids are the agent's own. agy lists each leveled model once per level
   (`gemini-4-argon-high`); the harness gives it once (`gemini-4-argon`) with
   its levels as `efforts` and `effortRequired: true`. `resolveAgyChoice` turns
@@ -160,9 +162,9 @@ const myAgent: AgentDefinition = {
     name: 'My Agent',
     command: 'my-agent',                                  // its name on the PATH; absent, its id
     installPaths: ({home}) => [`${home}/.my-agent/bin/my-agent`], // its installer's own folder, looked at first
-    async check(exe) {                                    // how the binary at exe stands
+    async check(exe, {signal}) {                          // how the binary at exe stands
         const said: string[] = [];
-        const {code} = await runCommand(exe, ['--version'], {onLine: (line) => said.push(line)});
+        const {code} = await runCommand(exe, ['--version'], {signal, onLine: (line) => said.push(line)});
         return {version: said[0] ?? null, ready: code === 0, detail: code === 0 ? 'Ready' : 'It did not start'};
     },
     // Each of these is optional:
@@ -181,8 +183,10 @@ The harness does what every agent shares, so a definition says only what is
 its own:
 - It looks where the app's settings say, else where the agent is installed.
 - It gives the status of an agent found nowhere, and turns a check that throws into its `detail`.
-- It joins a check already under way, and keeps the model list for ten minutes. A check that lists the
-  models on its way can return them, and they are kept as if `models` had been asked.
+- It joins a check already under way, and gives up on one not settled within a minute: its status says
+  so, and the `signal` the check is given is aborted, so it can stop the process it started.
+- It keeps the model list for ten minutes. A check that lists the models on its way can return them,
+  and they are kept as if `models` had been asked, by an agent without `models` too.
 
 An agent the app adds is listed after the built-in ones. One with a built-in
 agent's id takes its place, so a built-in one can be changed by spreading it:

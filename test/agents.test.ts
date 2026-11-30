@@ -95,6 +95,42 @@ test('status: found nowhere, it says so, in the agent\'s own words when it gives
     assert.equal((await worded.status('my-agent')).detail, 'Install My Agent first.');
 });
 
+test('status: finding the agent throwing is shown as the detail, not thrown', async () => {
+    const harness = createAgentHarness({
+        agents: [myAgent({
+            installPaths: () => {
+                throw new Error('MY_AGENT_HOME is not set');
+            },
+        })],
+    });
+    const status = await harness.status('my-agent');
+    assert.equal(status.ready, false);
+    assert.equal(status.detail, 'MY_AGENT_HOME is not set');
+    assert.equal((await harness.test('my-agent', '')).detail, 'MY_AGENT_HOME is not set');
+});
+
+test('status: a check not settled within a minute says so, and is told to stop', async (t) => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    let told: AbortSignal | undefined;
+    const harness = createAgentHarness({
+        agents: [myAgent({
+            check: (_exe, {signal}) => {
+                told = signal;
+                return new Promise(() => {
+                });
+            },
+        })],
+    });
+    const asked = harness.status('my-agent');
+    assert.equal(harness.status('my-agent'), asked);
+    t.mock.timers.tick(60_000);
+    const status = await asked;
+    assert.equal(status.ready, false);
+    assert.equal(status.detail, 'My Agent did not answer within 60 seconds.');
+    assert.equal(told?.aborted, true);
+    assert.notEqual(harness.status('my-agent'), asked);
+});
+
 test('models: reused for ten minutes, asked again on refresh, and the check\'s list kept as if asked', async () => {
     let lists = 0;
     const listed = myAgent({
@@ -117,6 +153,19 @@ test('models: reused for ten minutes, asked again on refresh, and the check\'s l
     const fromCheck = createAgentHarness({agents: [checked]});
     await fromCheck.status('my-agent');
     assert.deepEqual(await fromCheck.models('my-agent'), MODELS);
+
+    const onlyChecked = createAgentHarness({agents: [myAgent({check: checked.check})]});
+    assert.deepEqual(await onlyChecked.models('my-agent'), []);
+    await onlyChecked.status('my-agent');
+    assert.deepEqual(await onlyChecked.models('my-agent'), MODELS);
+    assert.deepEqual(await onlyChecked.models('my-agent', {refresh: true}), MODELS);
+});
+
+test('models: a definition\'s list that is not a promise, as plain JavaScript can give, is still a list', async () => {
+    const plain = myAgent({models: (() => MODELS) as unknown as AgentDefinition['models']});
+    const harness = createAgentHarness({agents: [plain]});
+    assert.deepEqual(await harness.models('my-agent'), MODELS);
+    assert.deepEqual(await harness.models('my-agent'), MODELS);
 });
 
 test('an added agent without models, usage, a limit or a reader', async () => {
@@ -147,6 +196,44 @@ test('usage, heldUntil and reader: what the definition gives', async () => {
     assert.deepEqual(reader.read({type: 'assistant', message: {id: 'm', content: [{type: 'text', text: 'Hi'}]}}), [
         {type: 'text', id: 'm', text: 'Hi'},
     ]);
+});
+
+test('an agent written as a class is asked through its own methods, which keep their this', async () => {
+    const exe = installedBinary();
+
+    class ClassAgent implements AgentDefinition {
+        id = 'class-agent';
+        name = 'Class Agent';
+        private readonly offered = MODELS;
+        private readonly week = 40;
+
+        installPaths() {
+            return [exe];
+        }
+
+        async check() {
+            return {version: null, ready: this.offered.length > 0, detail: 'Signed in'};
+        }
+
+        async models() {
+            return this.offered;
+        }
+
+        async usage() {
+            return [{label: 'week', percentUsed: this.week, resetsAt: null}];
+        }
+
+        heldUntil() {
+            return this.week;
+        }
+    }
+
+    const harness = createAgentHarness({agents: [new ClassAgent()]});
+    assert.equal(harness.locate('class-agent'), exe);
+    assert.equal((await harness.status('class-agent')).ready, true);
+    assert.deepEqual(await harness.models('class-agent'), MODELS);
+    assert.equal((await harness.usage('class-agent'))[0]?.percentUsed, 40);
+    assert.equal(harness.heldUntil('class-agent', 'small'), 40);
 });
 
 test('the app\'s path wins over where an added agent is installed, but detect ignores it', () => {

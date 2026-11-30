@@ -73,6 +73,9 @@ export interface AgentHarness {
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/** How long a check is waited for before its status says it did not answer: longer than the built-in agents' own. */
+const CHECK_TIMEOUT_MS = 60_000;
+
 export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
     // A Map keeps a built-in agent's place when one the app adds takes it.
     const known = new Map<AgentId, AgentDefinition>();
@@ -108,16 +111,34 @@ export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
         return list;
     };
 
-    /** How the agent stands at `exe`, never a rejection. */
-    async function check(agent: AgentDefinition, exe: string | null): Promise<AgentStatus> {
-        const base = {id: agent.id, name: agent.name, executable: exe ?? ''};
-        if (!exe) return {...base, version: null, ready: false, detail: notInstalled(agent), usage: []};
+    /** How the agent stands where `where` finds it, never a rejection: not even when finding it throws. */
+    async function check(agent: AgentDefinition, where: () => string | null): Promise<AgentStatus> {
+        let exe: string | null = null;
+        const stood = (how: Pick<AgentStatus, 'version' | 'ready' | 'detail' | 'usage'>): AgentStatus =>
+            ({id: agent.id, name: agent.name, executable: exe ?? '', ...how});
+        const stop = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-            const {version, ready, detail, usage = [], models} = await agent.check(exe);
+            exe = where();
+            if (!exe) return stood({version: null, ready: false, detail: notInstalled(agent), usage: []});
+            // A check that never settles would hold every later status of the agent, as each joins it.
+            const late = new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    const error = new Error(`${agent.name} did not answer within ${CHECK_TIMEOUT_MS / 1000} seconds.`);
+                    stop.abort(error);
+                    reject(error);
+                }, CHECK_TIMEOUT_MS);
+            });
+            const {version, ready, detail, usage = [], models} = await Promise.race([
+                agent.check(exe, {signal: stop.signal}),
+                late,
+            ]);
             if (models) listOf(agent.id).set(exe, models);
-            return {...base, version, ready, detail, usage};
+            return stood({version, ready, detail, usage});
         } catch (e) {
-            return {...base, version: null, ready: false, detail: messageOf(e), usage: []};
+            return stood({version: null, ready: false, detail: messageOf(e), usage: []});
+        } finally {
+            clearTimeout(timer);
         }
     }
 
@@ -131,7 +152,10 @@ export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
         models: async (id, {refresh = false} = {}) => {
             const {agent, exe} = found(id);
             const ask = agent.models;
-            return ask ? listOf(id).get(exe, () => ask(exe), refresh) : [];
+            // With nothing of its own to ask, it gives what its last check listed while that is fresh.
+            if (!ask) return listOf(id).get(exe, async () => [], false);
+            // Asked on the definition, as each of its methods is, so a class's keeps its `this`.
+            return listOf(id).get(exe, async () => ask.call(agent, exe), refresh);
         },
         usage: async (id, {signal} = {}) => {
             const {agent, exe} = found(id);
@@ -146,7 +170,7 @@ export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
             }
             const under = checking.get(id);
             if (under) return under;
-            const asked = check(agent, locate(id))
+            const asked = check(agent, () => locate(id))
                 .then((status) => {
                     last.set(id, status);
                     return status;
@@ -158,7 +182,7 @@ export function createAgentHarness(host: HarnessHost = {}): AgentHarness {
         lastStatus: (id) => last.get(id) ?? null,
         test: async (id, executable) => {
             const agent = agentOf(id);
-            return check(agent, executable.trim() || findAgent(agent));
+            return check(agent, () => executable.trim() || findAgent(agent));
         },
         heldUntil: (id, model) => agentOf(id).heldUntil?.(model) ?? 0,
         reader: (id) => {

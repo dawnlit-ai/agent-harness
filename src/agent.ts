@@ -19,7 +19,7 @@ export interface AgentDefinition {
     /** What its status names it: "Claude Code". */
     name: string;
 
-    /** Its name on the PATH and in the folders installers use. Absent, its `id`. */
+    /** Its name on the PATH and in the folders installers use, without `.exe`. Absent, its `id`. */
     command?: string;
     /** What its status says, and what asking it rejects with, when it is found nowhere. Absent, that it is not installed. */
     notInstalled?: string;
@@ -34,13 +34,15 @@ export interface AgentDefinition {
 
     /**
      * How the binary at `exe` stands: its version, whether a run can start, and
-     * what its plan has used. A rejection is shown as the status's detail.
+     * what its plan has used. A rejection is shown as the status's detail. One
+     * not settled within a minute is shown as not answering, and `signal` is
+     * aborted so it can stop what it started.
      */
-    check(exe: string): Promise<AgentCheck>;
+    check(exe: string, options: { signal: AbortSignal }): Promise<AgentCheck>;
 
     /**
      * The models it offers, asked of it now. Rejects, saying why, when it cannot
-     * list them. Absent, it offers none to choose between.
+     * list them. Absent, it offers those its check lists, if any.
      */
     models?(exe: string): Promise<AgentModel[]>;
 

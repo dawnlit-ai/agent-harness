@@ -63,7 +63,7 @@ test('claude: found nowhere, its status says how to install it', async () => {
 
 test('claude: a binary that is not there is reported, not thrown', async () => {
     const missing = join(tempDir(), isWindows ? 'claude.exe' : 'claude');
-    const check = await claudeAgent.check(missing);
+    const check = await claudeAgent.check(missing, {signal: new AbortController().signal});
     assert.equal(check.ready, false);
     assert.equal(check.version, null);
     assert.match(check.detail, /Not found at|did not start/);
@@ -75,7 +75,7 @@ test('claude: an app without the Agent SDK is told to install it', async () => {
     cpSync(new URL('../dist', import.meta.url), join(dir, 'dist'), {recursive: true});
     writeFileSync(join(dir, 'package.json'), '{"type": "module"}');
     const alone = await import(pathToFileURL(join(dir, 'dist', 'claude.js')).href) as typeof import('../dist/claude.js');
-    const check = await alone.claudeAgent.check(process.execPath);
+    const check = await alone.claudeAgent.check(process.execPath, {signal: new AbortController().signal});
     assert.equal(check.ready, false);
     assert.equal(check.detail, CLAUDE_SDK_NOT_INSTALLED);
     await assert.rejects(alone.claudeModels(process.execPath), {message: CLAUDE_SDK_NOT_INSTALLED});
