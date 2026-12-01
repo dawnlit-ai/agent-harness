@@ -1,10 +1,10 @@
-// agy's own files, the rules its permission settings take, and a path's spellings.
+// agy's own files, the rules its permission settings take, an Orchestrator's two models, and a path's spellings.
 import assert from 'node:assert/strict';
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import test from 'node:test';
 
-import { agyHome, agyRule, agySettingsFile, pathSpellings } from '../dist/index.js';
+import { agyHome, agyOrchestrator, agyRule, agySettingsFile, pathSpellings } from '../dist/index.js';
 import { tempDir } from './support.ts';
 
 test('agyHome: agy keeps its files under .gemini in the home folder', () => {
@@ -19,6 +19,20 @@ test('agyRule: each kind of action as agy writes it', () => {
     assert.equal(agyRule.writeFile(), 'write_file(*)');
     assert.equal(agyRule.mcp('app_email', 'draft_reply'), 'mcp(app_email/draft_reply)');
     assert.deepEqual(agyRule.web(), ['read_url(*)', 'execute_url(*)', 'download_url(*)']);
+});
+
+test('agyOrchestrator: the roles set, trimmed, under orchestrator; nothing when neither is', () => {
+    assert.deepEqual(agyOrchestrator({planner: ' Gemini 4 Carbon (High) ', executor: 'Gemini 4 Hydrogen (Low)'}), {
+        orchestrator: {planner: 'Gemini 4 Carbon (High)', executor: 'Gemini 4 Hydrogen (Low)'},
+    });
+    assert.deepEqual(agyOrchestrator({planner: '', executor: 'Gemini 4 Hydrogen (Low)'}), {
+        orchestrator: {executor: 'Gemini 4 Hydrogen (Low)'},
+    });
+    assert.deepEqual(agyOrchestrator({planner: 'Gemini 4 Carbon (High)'}), {
+        orchestrator: {planner: 'Gemini 4 Carbon (High)'},
+    });
+    assert.deepEqual(agyOrchestrator({planner: '  ', executor: ''}), {});
+    assert.deepEqual(agyOrchestrator({}), {});
 });
 
 test('agyRule.writeIn: a rule for each spelling of the folder, ending in a separator', () => {

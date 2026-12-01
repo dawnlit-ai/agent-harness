@@ -21,8 +21,8 @@ export type { LocateOptions } from './locate.js';
 export { CLAUDE_NOT_INSTALLED, CLAUDE_SDK_NOT_INSTALLED, sdkExecutable } from './claude.js';
 export { AGY_NOT_INSTALLED, agyQuotaGroup } from './agy.js';
 
-// agy's model ids, read and chosen between.
-export { AGY_LEVELS, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
+// agy's model ids, read and chosen between, and the names an Orchestrator's two models go by.
+export { AGY_LEVELS, agyRoleNames, isAgyOrchestrator, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
 export type { AgyChoice } from './agyModels.js';
 
 // What a run says as it goes, read into the same events from either agent.
@@ -30,8 +30,9 @@ export { agyStreamReader } from './agyStream.js';
 export { claudeStreamReader } from './claudeStream.js';
 export type { AgentEvent, AgentResult, AgentStreamReader, AgentToolCall, AgentUsage } from './events.js';
 
-// agy's own files, and the rules its permission settings take.
-export { agyHome, agyRule, agySettingsFile } from './agyConfig.js';
+// agy's own files, the rules its permission settings take, and an Orchestrator's two models.
+export { agyHome, agyOrchestrator, agyRule, agySettingsFile } from './agyConfig.js';
+export type { AgyOrchestratorRoles } from './agyConfig.js';
 export { pathSpellings } from './spellings.js';
 
 // Starting an agent's CLI, Windows' launcher scripts included.

@@ -32,6 +32,11 @@ export interface AgentModel {
     efforts: string[];
     /** It has no default level, as agy's leveled models have none: a run names one. */
     effortRequired?: boolean;
+    /**
+     * What agy calls it at each of its levels, e.g. `{xhigh: 'Gemini 4 Neon (XHigh)'}`: how agy's
+     * settings name a model (see `agyRoleNames`). agy's only, for a model it lists by level.
+     */
+    levelNames?: Record<string, string>;
 }
 
 /** One of a plan's usage limits, as the agent reports it. */

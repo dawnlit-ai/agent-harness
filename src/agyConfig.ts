@@ -35,3 +35,29 @@ export const agyRule = {
     /** Reaching the web: reading a page, running one, and downloading from one. */
     web: (): string[] => ['read_url(*)', 'execute_url(*)', 'download_url(*)'],
 };
+
+/** An Orchestrator's two models, each by agy's name for it at a level, as `agyRoleNames` lists them. */
+export interface AgyOrchestratorRoles {
+    /** Plans the work. */
+    planner?: string;
+    /** Carries the plan out. */
+    executor?: string;
+}
+
+/**
+ * The settings that pick an Orchestrator's planner and executor, to spread into
+ * a run's `--settings` (agy's /model saves the same in its settings.json):
+ * `{orchestrator: {planner, executor}}`, a role left empty left out. With
+ * neither, nothing, so the pair saved in agy's /model applies.
+ *
+ * agy matches a role by the model's name with its level, "Gemini 4 Carbon
+ * (High)", not by its id, and quietly uses its own choice for a name it cannot
+ * match or a model it does not offer in that role. The same model and level for
+ * both runs it as a single agent. Only an Orchestrator model reads it.
+ */
+export function agyOrchestrator(roles: AgyOrchestratorRoles): { orchestrator?: AgyOrchestratorRoles } {
+    const planner = roles.planner?.trim();
+    const executor = roles.executor?.trim();
+    if (!planner && !executor) return {};
+    return {orchestrator: {...(planner ? {planner} : {}), ...(executor ? {executor} : {})}};
+}

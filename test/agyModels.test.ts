@@ -3,19 +3,31 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { parseAgyModels, resolveAgyChoice, splitAgyModelId } from '../dist/agyModels.js';
+import {
+    agyRoleNames,
+    isAgyOrchestrator,
+    parseAgyModels,
+    resolveAgyChoice,
+    splitAgyModelId
+} from '../dist/agyModels.js';
 import type { AgentModel } from '../dist/index.js';
 import { AGY_MODELS } from './support.ts';
 
 const models = parseAgyModels(AGY_MODELS);
 const byId = (id: string): AgentModel | undefined => models.find((m) => m.id === id);
 
-test('parseAgyModels: one entry per model, its levels as efforts, lowest first', () => {
+test('parseAgyModels: one entry per model, its levels as efforts, lowest first, and its name at each', () => {
     assert.deepEqual(byId('gemini-4-neon'), {
         id: 'gemini-4-neon',
         label: 'Gemini 4 Neon',
         efforts: ['low', 'medium', 'high', 'xhigh'],
         effortRequired: true,
+        levelNames: {
+            high: 'Gemini 4 Neon (High)',
+            xhigh: 'Gemini 4 Neon (XHigh)',
+            medium: 'Gemini 4 Neon (Medium)',
+            low: 'Gemini 4 Neon (Low)',
+        },
     });
     assert.deepEqual(byId('claude-opus-5-5')?.efforts, ['low', 'medium', 'high']);
 });
@@ -38,6 +50,7 @@ test('parseAgyModels: a model listed at one level still has to be run at it', ()
         label: 'GPT-OSS 120B',
         efforts: ['medium'],
         effortRequired: true,
+        levelNames: {medium: 'GPT-OSS 120B (Medium)'},
     });
 });
 
@@ -96,6 +109,45 @@ test('resolveAgyChoice: with no models to go by, the choice goes as it is, but f
     assert.deepEqual(resolveAgyChoice('', 'max', []), {model: '', effort: ''});
     assert.deepEqual(resolveAgyChoice('gemini-9-high', 'low', []), {model: 'gemini-9-high', effort: ''});
     assert.deepEqual(resolveAgyChoice('some-coordinator', 'high', []), {model: 'some-coordinator', effort: ''});
+});
+
+test('isAgyOrchestrator: the Orchestrators, whatever their id ends with', () => {
+    assert.equal(isAgyOrchestrator('gemini-pro-orchestrator'), true);
+    assert.equal(isAgyOrchestrator('gemini-pro-orchestrator-neon'), true);
+    assert.equal(isAgyOrchestrator('some-coordinator'), true);
+    assert.equal(isAgyOrchestrator('gemini-4-neon'), false);
+    assert.equal(isAgyOrchestrator(''), false);
+});
+
+test('agyRoleNames: each model but the Orchestrators, at each level, lowest first, as agy names it', () => {
+    assert.deepEqual(agyRoleNames(models), [
+        'Gemini 4 Neon (Low)',
+        'Gemini 4 Neon (Medium)',
+        'Gemini 4 Neon (High)',
+        'Gemini 4 Neon (XHigh)',
+        'Gemini 4 Argon (Low)',
+        'Gemini 4 Argon (Medium)',
+        'Gemini 4 Argon (High)',
+        'Gemini 3.8 Flash (Low)',
+        'Gemini 3.8 Flash (Medium)',
+        'Gemini 3.8 Flash (High)',
+        'Claude Opus 5.5 (Low)',
+        'Claude Opus 5.5 (Medium)',
+        'Claude Opus 5.5 (High)',
+        'GPT-OSS 120B (Medium)',
+    ]);
+});
+
+test('agyRoleNames: a model with no level goes by its label; a level with no name agy gave is left out', () => {
+    assert.deepEqual(
+        agyRoleNames([
+            {id: 'gemini-9', label: 'Gemini 9', efforts: []},
+            {id: 'gemini-8', label: 'Gemini 8', efforts: ['low', 'high'], levelNames: {high: 'Gemini 8 (High)'}},
+            {id: 'gemini-7', label: 'Gemini 7', efforts: ['low']},
+        ]),
+        ['Gemini 9', 'Gemini 8 (High)'],
+    );
+    assert.deepEqual(agyRoleNames([]), []);
 });
 
 test('the models entry reaches no Node module, so a renderer can import it', () => {

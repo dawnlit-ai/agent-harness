@@ -68,6 +68,11 @@ harness.reader('claude');                   // a reader for one run's output: se
   its levels as `efforts` and `effortRequired: true`. `resolveAgyChoice` turns
   a stored `(model, effort)` pair — an old `<id>-<level>` one too — into what
   `agy --model` and `--effort` take.
+- agy's Orchestrators (`isAgyOrchestrator`: `Orchestrator (Carbon)` and the
+  like) take no level: one model plans and another carries the plan out. agy
+  names those two by its name for a model at a level, which `levelNames`
+  keeps (`{xhigh: 'Gemini 4 Neon (XHigh)'}`), and `agyRoleNames` lists every
+  name a role can take. See `agyOrchestrator` under [agy's settings](#agys-settings).
 
 ### In a renderer
 
@@ -139,6 +144,24 @@ agyRule.writeIn(folder);              // a write_file(<folder>/) rule for each s
 agy matches a rule against the path as the disk spells it, so `writeIn` rules
 each spelling `pathSpellings` gives: as written, with a link followed, and with
 a Windows short name (`PROGRA~1`) in full.
+
+agy has no flag for an Orchestrator's planner and executor. `agyOrchestrator`
+writes the setting its `/model` saves, to spread into a run's `--settings`:
+
+```ts
+const settings = {
+    ...agyOrchestrator({planner: 'Gemini 4 Carbon (High)', executor: 'Gemini 4 Hydrogen (High)'}),
+    permissions: {allow: [agyRule.command()], deny: agyRule.web()},
+};
+// {orchestrator: {planner: 'Gemini 4 Carbon (High)', executor: …}, permissions: {…}}
+```
+
+A role left empty is left out, and with neither the setting is too, so the
+pair saved in agy's `/model` applies. agy matches a role by the model's name at
+a level, as `agyRoleNames` lists them, not by its id (`gemini-4-carbon-high`
+is not matched), and quietly uses its own choice for a name it cannot match or
+a model it does not offer in that role: a Claude planner was not taken in
+agy 1.5.21. The same model and level for both runs it as a single agent.
 
 ### Claude
 

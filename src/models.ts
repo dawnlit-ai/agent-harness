@@ -3,5 +3,5 @@
 
 export { AGENT_IDS, AGENT_NAMES } from './types.js';
 export type { AgentId, AgentModel, AgentStatus, BuiltInAgentId, UsageWindow } from './types.js';
-export { AGY_LEVELS, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
+export { AGY_LEVELS, agyRoleNames, isAgyOrchestrator, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
 export type { AgyChoice } from './agyModels.js';

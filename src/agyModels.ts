@@ -19,6 +19,15 @@ const LEVEL_IN_NAME = /\s*\([^)]*\)\s*$/;
 /** agy's coordinating models take no level, whatever their id ends with. */
 const COORDINATOR = /orchestrator|coordinator/i;
 
+/**
+ * An Orchestrator, as `Orchestrator (Carbon)` is: one model plans and hands the
+ * plan to another to carry out, the two set by `agyOrchestrator`. It takes no
+ * level, whatever its id ends with.
+ */
+export function isAgyOrchestrator(id: string): boolean {
+    return COORDINATOR.test(id);
+}
+
 /** A model id as `agy models` lists it, split into the model and the level it names, if any. */
 export function splitAgyModelId(id: string): { model: string; effort?: string } {
     const trimmed = id.trim();
@@ -28,11 +37,12 @@ export function splitAgyModelId(id: string): { model: string; effort?: string } 
 
 /**
  * The models in what `agy models` prints: one line per model and level, as
- * `<id>\t<name>`. Each model comes back once, its levels as its efforts. A line
- * with no name is agy talking, as "Fetching available models..." is.
+ * `<id>\t<name>`. Each model comes back once, its levels as its efforts and its
+ * name at each as `levelNames`. A line with no name is agy talking, as
+ * "Fetching available models..." is.
  */
 export function parseAgyModels(output: string): AgentModel[] {
-    const models = new Map<string, { label: string; efforts: string[] }>();
+    const models = new Map<string, { label: string; efforts: string[]; names: Record<string, string> }>();
     for (const line of output.split(/\r?\n/)) {
         const [rawId = '', rawName = ''] = line.split('\t');
         const id = rawId.trim();
@@ -42,17 +52,42 @@ export function parseAgyModels(output: string): AgentModel[] {
         const entry = models.get(model) ?? {
             label: (effort ? name.replace(LEVEL_IN_NAME, '') : name).trim() || model,
             efforts: [],
+            names: {},
         };
-        if (effort && !entry.efforts.includes(effort)) entry.efforts.push(effort);
+        if (effort && !entry.efforts.includes(effort)) {
+            entry.efforts.push(effort);
+            entry.names[effort] = name;
+        }
         models.set(model, entry);
     }
-    return [...models].map(([id, {label, efforts}]) => ({
+    return [...models].map(([id, {label, efforts, names}]) => ({
         id,
         label,
         efforts: efforts.toSorted((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b)),
         // agy refuses a model listed by level unless the run names one.
         effortRequired: efforts.length > 0,
+        ...(efforts.length > 0 ? {levelNames: names} : {}),
     }));
+}
+
+/**
+ * What an Orchestrator's planner or executor can be set to (see
+ * `agyOrchestrator`): each model agy lists, the Orchestrators aside, at each of
+ * its levels, by the name agy gives it there, "Gemini 4 Carbon (High)". agy
+ * matches a role by that name, not by the model's id. A model agy lists with no
+ * level goes by its label.
+ */
+export function agyRoleNames(models: readonly AgentModel[]): string[] {
+    return models
+        .filter((m) => !isAgyOrchestrator(m.id))
+        .flatMap((m) =>
+            m.efforts.length > 0
+                ? m.efforts.flatMap((e) => {
+                    const name = m.levelNames?.[e];
+                    return name ? [name] : [];
+                })
+                : [m.label],
+        );
 }
 
 /** What `agy --model` and `--effort` are given. Empty leaves it to agy. */
@@ -98,6 +133,6 @@ export function resolveAgyChoice(model: string, effort: string, models: readonly
         if (base) return {model: base.id, effort: levelFor(base, e, split.effort)};
         return {model: m, effort: ''};
     }
-    if (COORDINATOR.test(m)) return {model: m, effort: ''};
+    if (isAgyOrchestrator(m)) return {model: m, effort: ''};
     return {model: m, effort: e};
 }
