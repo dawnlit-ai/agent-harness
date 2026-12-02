@@ -22,7 +22,16 @@ export { CLAUDE_NOT_INSTALLED, CLAUDE_SDK_NOT_INSTALLED, sdkExecutable } from '.
 export { AGY_NOT_INSTALLED, agyQuotaGroup } from './agy.js';
 
 // agy's model ids, read and chosen between, and the names an Orchestrator's two models go by.
-export { AGY_LEVELS, agyRoleNames, isAgyOrchestrator, resolveAgyChoice, splitAgyModelId } from './agyModels.js';
+export {
+    AGY_LEVELS,
+    agyModelChoices,
+    agyRoleName,
+    agyRoleNames,
+    isAgyOrchestrator,
+    resolveAgyChoice,
+    splitAgyModelId,
+    splitAgyRoleName,
+} from './agyModels.js';
 export type { AgyChoice } from './agyModels.js';
 
 // What a run says as it goes, read into the same events from either agent.

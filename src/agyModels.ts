@@ -71,6 +71,26 @@ export function parseAgyModels(output: string): AgentModel[] {
 }
 
 /**
+ * agy's models as a picker offers them, its Orchestrators as one entry,
+ * "Orchestrator", in the place agy lists the first: as agy's /model shows them.
+ * `Orchestrator (Neon)`, `(Carbon)` and `(Argon)` plan with the planner set by
+ * `agyOrchestrator`, or agy's default one when none is, whichever is started
+ * (agy 1.5.21), so which one runs does not matter. The entry's id is `chosen`
+ * when that is one of them, so a stored choice stays chosen, else the first agy
+ * lists.
+ */
+export function agyModelChoices(models: readonly AgentModel[], chosen = ''): AgentModel[] {
+    const orchestrators = models.filter((m) => isAgyOrchestrator(m.id));
+    const first = orchestrators[0];
+    if (!first) return [...models];
+    const id = orchestrators.find((m) => m.id === chosen.trim())?.id ?? first.id;
+    return models.flatMap((m) => {
+        if (m === first) return [{id, label: 'Orchestrator', efforts: [], effortRequired: false}];
+        return isAgyOrchestrator(m.id) ? [] : [m];
+    });
+}
+
+/**
  * What an Orchestrator's planner or executor can be set to (see
  * `agyOrchestrator`): each model agy lists, the Orchestrators aside, at each of
  * its levels, by the name agy gives it there, "Gemini 4 Carbon (High)". agy
@@ -88,6 +108,47 @@ export function agyRoleNames(models: readonly AgentModel[]): string[] {
                 })
                 : [m.label],
         );
+}
+
+/**
+ * The level agy's /model gives an Orchestrator role on a model, when none is
+ * chosen that it takes: high, or else its highest.
+ */
+function roleLevel(model: AgentModel): string {
+    return model.efforts.includes('high') ? 'high' : (model.efforts.at(-1) ?? '');
+}
+
+/**
+ * The name an Orchestrator role is set to for a model at a level, as
+ * `agyRoleNames` lists it: an effort the model does not take, or none, gives the
+ * level agy's /model would (high, or else the model's highest). Empty for a model
+ * agy does not list, or an Orchestrator.
+ */
+export function agyRoleName(models: readonly AgentModel[], modelId: string, effort = ''): string {
+    const model = models.find((m) => m.id === modelId.trim());
+    if (!model || isAgyOrchestrator(model.id)) return '';
+    if (model.efforts.length === 0) return model.label;
+    const e = effort.trim().toLowerCase();
+    return model.levelNames?.[model.efforts.includes(e) ? e : roleLevel(model)] ?? '';
+}
+
+/**
+ * An Orchestrator role's name split back into the model and level it names, to
+ * choose the two apart. Undefined for a name no model agy lists goes by.
+ */
+export function splitAgyRoleName(models: readonly AgentModel[], name: string): AgyChoice | undefined {
+    const n = name.trim();
+    if (!n) return undefined;
+    for (const model of models) {
+        if (isAgyOrchestrator(model.id)) continue;
+        if (model.efforts.length === 0) {
+            if (model.label === n) return {model: model.id, effort: ''};
+            continue;
+        }
+        const effort = model.efforts.find((e) => model.levelNames?.[e] === n);
+        if (effort) return {model: model.id, effort};
+    }
+    return undefined;
 }
 
 /** What `agy --model` and `--effort` are given. Empty leaves it to agy. */

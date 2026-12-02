@@ -69,10 +69,16 @@ harness.reader('claude');                   // a reader for one run's output: se
   a stored `(model, effort)` pair — an old `<id>-<level>` one too — into what
   `agy --model` and `--effort` take.
 - agy's Orchestrators (`isAgyOrchestrator`: `Orchestrator (Carbon)` and the
-  like) take no level: one model plans and another carries the plan out. agy
-  names those two by its name for a model at a level, which `levelNames`
+  like) take no level: one model plans and another carries the plan out.
+  Which of them runs does not matter, as the planner set decides, so
+  `agyModelChoices` lists them as one, "Orchestrator", as agy's `/model` does.
+  agy names those two models by its name for a model at a level, which `levelNames`
   keeps (`{xhigh: 'Gemini 4 Neon (XHigh)'}`), and `agyRoleNames` lists every
-  name a role can take. See `agyOrchestrator` under [agy's settings](#agys-settings).
+  name a role can take. To choose a role's model and level apart, as agy's
+  `/model` does, `agyRoleName(models, 'gemini-4-carbon', 'high')` gives the
+  name (a level the model does not take gives `/model`'s: high, or its
+  highest) and `splitAgyRoleName` turns one back into the two. See
+  `agyOrchestrator` under [agy's settings](#agys-settings).
 
 ### In a renderer
 
@@ -160,8 +166,12 @@ A role left empty is left out, and with neither the setting is too, so the
 pair saved in agy's `/model` applies. agy matches a role by the model's name at
 a level, as `agyRoleNames` lists them, not by its id (`gemini-4-carbon-high`
 is not matched), and quietly uses its own choice for a name it cannot match or
-a model it does not offer in that role: a Claude planner was not taken in
-agy 1.5.21. The same model and level for both runs it as a single agent.
+a model it does not offer in that role. agy says which those are only in its
+`/model`, not in `agy models` or `agy acp`: in agy 1.5.21 on a Google AI Pro
+plan, Gemini 4 Neon and Carbon and Claude Opus 5.5 were taken as planners,
+Gemini 4 Hydrogen and Claude Sonnet 5.5 were not, and its default planner was
+Gemini 4 Neon (High), whichever Orchestrator ran. The same model and level for
+both runs it as a single agent.
 
 ### Claude
 

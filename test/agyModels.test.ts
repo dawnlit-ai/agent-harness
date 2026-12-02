@@ -4,11 +4,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
+    agyModelChoices,
+    agyRoleName,
     agyRoleNames,
     isAgyOrchestrator,
     parseAgyModels,
     resolveAgyChoice,
-    splitAgyModelId
+    splitAgyModelId,
+    splitAgyRoleName,
 } from '../dist/agyModels.js';
 import type { AgentModel } from '../dist/index.js';
 import { AGY_MODELS } from './support.ts';
@@ -119,6 +122,38 @@ test('isAgyOrchestrator: the Orchestrators, whatever their id ends with', () => 
     assert.equal(isAgyOrchestrator(''), false);
 });
 
+test('agyModelChoices: the Orchestrators as one, where agy lists the first', () => {
+    const choices = agyModelChoices(models);
+    assert.deepEqual(choices.map((m) => m.id), [
+        'gemini-4-neon',
+        'gemini-4-argon',
+        'gemini-pro-orchestrator-neon',
+        'gemini-3.8-flash',
+        'claude-opus-5-5',
+        'gpt-oss-120b',
+    ]);
+    assert.deepEqual(choices[2], {
+        id: 'gemini-pro-orchestrator-neon',
+        label: 'Orchestrator',
+        efforts: [],
+        effortRequired: false,
+    });
+    assert.deepEqual(choices[0], byId('gemini-4-neon'));
+});
+
+test('agyModelChoices: the one entry stands for an Orchestrator chosen, if agy lists it', () => {
+    assert.equal(agyModelChoices(models, 'gemini-pro-orchestrator')[2]?.id, 'gemini-pro-orchestrator');
+    assert.equal(agyModelChoices(models, ' gemini-pro-orchestrator ')[2]?.id, 'gemini-pro-orchestrator');
+    assert.equal(agyModelChoices(models, 'gemini-pro-orchestrator-argon')[2]?.id, 'gemini-pro-orchestrator-neon');
+    assert.equal(agyModelChoices(models, 'gemini-4-neon')[2]?.id, 'gemini-pro-orchestrator-neon');
+});
+
+test('agyModelChoices: with no Orchestrator, the models as they are', () => {
+    const plain = models.filter((m) => !isAgyOrchestrator(m.id));
+    assert.deepEqual(agyModelChoices(plain), plain);
+    assert.deepEqual(agyModelChoices([]), []);
+});
+
 test('agyRoleNames: each model but the Orchestrators, at each level, lowest first, as agy names it', () => {
     assert.deepEqual(agyRoleNames(models), [
         'Gemini 4 Neon (Low)',
@@ -148,6 +183,42 @@ test('agyRoleNames: a model with no level goes by its label; a level with no nam
         ['Gemini 9', 'Gemini 8 (High)'],
     );
     assert.deepEqual(agyRoleNames([]), []);
+});
+
+test("agyRoleName: agy's name for a model at a level; another level gives /model's, high or the highest", () => {
+    assert.equal(agyRoleName(models, 'gemini-4-neon', 'xhigh'), 'Gemini 4 Neon (XHigh)');
+    assert.equal(agyRoleName(models, 'gemini-4-neon', ' LOW '), 'Gemini 4 Neon (Low)');
+    assert.equal(agyRoleName(models, 'gemini-4-neon'), 'Gemini 4 Neon (High)');
+    assert.equal(agyRoleName(models, 'gemini-4-neon', 'max'), 'Gemini 4 Neon (High)');
+    assert.equal(agyRoleName(models, 'gpt-oss-120b', ''), 'GPT-OSS 120B (Medium)');
+    assert.equal(agyRoleName([{id: 'gemini-9', label: 'Gemini 9', efforts: []}], 'gemini-9', 'high'), 'Gemini 9');
+});
+
+test('agyRoleName: nothing for a model agy does not list, or an Orchestrator', () => {
+    assert.equal(agyRoleName(models, 'gemini-9', 'high'), '');
+    assert.equal(agyRoleName(models, 'gemini-pro-orchestrator', ''), '');
+    assert.equal(agyRoleName(models, '', 'high'), '');
+});
+
+test('splitAgyRoleName: each role name back into its model and level', () => {
+    for (const name of agyRoleNames(models)) {
+        const choice = splitAgyRoleName(models, name);
+        assert.ok(choice, name);
+        assert.equal(agyRoleName(models, choice.model, choice.effort), name);
+    }
+    assert.deepEqual(splitAgyRoleName(models, ' Gemini 4 Neon (XHigh) '), {model: 'gemini-4-neon', effort: 'xhigh'});
+    assert.deepEqual(splitAgyRoleName([{id: 'gemini-9', label: 'Gemini 9', efforts: []}], 'Gemini 9'), {
+        model: 'gemini-9',
+        effort: '',
+    });
+});
+
+test('splitAgyRoleName: nothing for a name no model goes by, an id, or an Orchestrator', () => {
+    assert.equal(splitAgyRoleName(models, 'Gemini 9 (High)'), undefined);
+    assert.equal(splitAgyRoleName(models, 'gemini-4-neon-high'), undefined);
+    assert.equal(splitAgyRoleName(models, 'Orchestrator (Neon)'), undefined);
+    assert.equal(splitAgyRoleName(models, ''), undefined);
+    assert.equal(splitAgyRoleName([], 'Gemini 4 Neon (High)'), undefined);
 });
 
 test('the models entry reaches no Node module, so a renderer can import it', () => {
