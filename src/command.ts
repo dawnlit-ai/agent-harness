@@ -29,13 +29,20 @@ export const isLauncherScript = (exe: string): boolean => process.platform === '
  * An argument as cmd hands it on whole. cmd expands `%NAME%` even inside quotes,
  * and a line break ends its command, so an argument holding either is refused
  * rather than passed on changed.
+ *
+ * Quoted, its quotes are doubled, which cmd keeps inside the argument, and so
+ * are the backslashes before each and before the closing one: the program the
+ * script starts would read one as escaping the quote, and split or join its
+ * arguments there.
  */
 function quoteForCmd(arg: string): string {
     if (/[%\r\n]/.test(arg)) {
         throw new Error(`A launcher script cannot be given an argument holding % or a line break: ${JSON.stringify(arg)}`);
     }
     if (arg === '') return '""';
-    return /[\s"&|<>^(),;=!]/.test(arg) ? `"${arg.replace(/"/g, '""')}"` : arg;
+    if (!/[\s"&|<>^(),;=!]/.test(arg)) return arg;
+    const escaped = arg.replace(/(\\*)("|$)/g, (_, slashes: string, quote: string) => slashes + slashes + quote + quote);
+    return `"${escaped}"`;
 }
 
 export interface SpawnAgentOptions {
@@ -127,7 +134,8 @@ export function runCommand(exe: string, args: readonly string[], options: Comman
 
         let stderr = '';
         createInterface({input: child.stdout}).on('line', (line) => options.onLine?.(line));
-        child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
+        // Decoded as one stream, so a character split between two chunks stays whole.
+        child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
         child.on('error', (e) => settle(() => reject(e)));
         child.on('close', (code) => settle(() => resolve({code, stderr})));
         // A child that exits before reading its input closes the pipe under the write.

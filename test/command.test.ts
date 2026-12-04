@@ -67,6 +67,18 @@ test('runCommand: a launcher script gets each argument whole', {skip: !isWindows
     const exited = await runCommand(script, args, {onLine: (line) => lines.push(line)});
     assert.equal(exited.code, 0, exited.stderr);
     assert.deepEqual(JSON.parse(lines.at(-1) ?? 'null'), args);
+
+    // Backslashes before a quote, the closing one included: none escapes it, so none splits an argument in two.
+    const slashed = [
+        'C:\\my dir\\',
+        'two\\\\ at the end\\\\',
+        JSON.stringify({description: 'say "hi"'}),
+        'x\\" --not-a-flag \\"',
+        'C:\\no\\space\\',
+    ];
+    lines.length = 0;
+    await runCommand(script, slashed, {onLine: (line) => lines.push(line)});
+    assert.deepEqual(JSON.parse(lines.at(-1) ?? 'null'), slashed);
 });
 
 test('runCommand: a launcher script is not handed what cmd would change', {skip: !isWindows && 'launcher scripts are Windows\''}, async () => {
