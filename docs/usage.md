@@ -60,3 +60,10 @@ Claude Agent SDK, in a session that runs no turn. The SDK is an optional peer
 dependency, of any version: the app installs the latest. Without it, Claude's
 status and anything asked of Claude say to install it
 (`CLAUDE_SDK_NOT_INSTALLED`).
+
+An app's own runs are another matter: as of Agent SDK 0.3.336, the
+`mcpServers` given to `query()` are sent to Claude Code over stdin, which needs
+Claude Code 2.1.326 or newer. For an older one the user installed, update it, or
+set `mcpServersDelivery: 'argv'`, which puts the servers' `env` and `headers` on
+the command line. The harness's own questions pass no servers, so older ones
+answer them.
