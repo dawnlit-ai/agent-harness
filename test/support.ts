@@ -75,11 +75,6 @@ export const AGY_USAGE = JSON.stringify({
     },
 });
 
-/**
- * A stand-in for agy in `dir`: answers `--version`, `models` and `-p /usage`
- * from the fixtures, and anything else by failing. On Windows it is a launcher
- * script, as npm would install it, so it is started through cmd.
- */
 /** What the stand-in prints, each a fixture unless given. */
 export interface FakeAgyOutput {
     models?: string;
@@ -87,6 +82,11 @@ export interface FakeAgyOutput {
     version?: string;
 }
 
+/**
+ * A stand-in for agy in `dir`: answers `--version`, `models` and `-p /usage`
+ * from the fixtures, and anything else by failing. On Windows it is a launcher
+ * script, as npm would install it, so it is started through cmd.
+ */
 export function fakeAgy(dir: string, {
     models = AGY_MODELS,
     usage = AGY_USAGE,

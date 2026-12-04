@@ -53,11 +53,8 @@ export function findAgent(
     const env = options.env ?? process.env;
     const home = options.home ?? homedir();
     const command = agent.command ?? agent.id;
-    const places = [...(agent.installPaths?.({
-        home,
-        env
-    }) ?? []), ...commonInstallPaths(command, home), ...onPath(command, env)];
-    return places.find(isFile) ?? null;
+    const own = agent.installPaths?.({home, env}) ?? [];
+    return [...own, ...commonInstallPaths(command, home), ...onPath(command, env)].find(isFile) ?? null;
 }
 
 /**
