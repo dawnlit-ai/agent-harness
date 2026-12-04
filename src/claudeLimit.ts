@@ -13,10 +13,16 @@ const GRACE_MS = 15 * 60_000;
 /** A single timer stays well under setTimeout's ceiling, and a clock change is caught on waking. */
 const MAX_SLEEP_MS = 60 * 60_000;
 
-const LIMIT = /\b(?:session|usage|weekly) limit\b|\blimit reached\b/i;
+/**
+ * A limit that holds every call, as Claude Code words it: "You've hit your
+ * 5-hour limit", "… session limit", "… weekly limit", "… usage limit" or just
+ * "… limit". One model's own ("Opus limit") is not one, as the others still run,
+ * and nor is a full context window ("Context limit reached").
+ */
+const LIMIT = /\b(?:5-hour|session|usage|weekly) limit\b|\bhit your limit\b|(?<!\bcontext )\blimit reached\b/i;
 
-/** "resets 3:20am (America/Los_Angeles)", or with a date: "resets Oct 3, 3:20am (…)". */
-const RESET = /resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?:\s*\(([^)]+)\))?/i;
+/** "resets 3:20am (America/Los_Angeles)", or with a date, and its year when that is not this one: "resets Jan 2, 2027, 3:20am (…)". */
+const RESET = /resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:(\d{4}),?\s+)?(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?:\s*\(([^)]+)\))?/i;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -77,7 +83,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 function resetTime(error: string, now: number): number | null {
     const m = RESET.exec(error);
     if (!m) return null;
-    const [, mon, day, h, min, ampm, zone] = m;
+    const [, mon, day, year, h, min, ampm, zone] = m;
     const hour = (Number(h) % 12) + (ampm?.toLowerCase() === 'p' ? 12 : 0);
     const minute = Number(min ?? 0);
     try {
@@ -87,14 +93,16 @@ function resetTime(error: string, now: number): number | null {
         const month = mon ? MONTHS.indexOf(mon.toLowerCase()) : wall.getUTCMonth();
         if (month < 0) return null;
         const date = mon ? Number(day) : wall.getUTCDate();
-        let target = Date.UTC(wall.getUTCFullYear(), month, date, hour, minute);
+        const inYear = Number(year ?? wall.getUTCFullYear());
+        let target = Date.UTC(inYear, month, date, hour, minute);
         if (target <= wall.getTime()) {
             if (wall.getTime() - target < GRACE_MS) return now + 60_000;
             target = mon
-                ? Date.UTC(wall.getUTCFullYear() + 1, month, date, hour, minute)
+                ? Date.UTC(inYear + 1, month, date, hour, minute)
                 : target + 86_400_000;
         }
-        return target - offset;
+        // At the offset the zone has then: its clocks may change between now and the reset.
+        return target - zoneOffset(zone?.trim(), target - offset);
     } catch {
         // A zone Intl doesn't know.
         return null;

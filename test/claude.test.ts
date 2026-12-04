@@ -123,6 +123,30 @@ test('usageLimit: a reset with a date', () => {
     assert.deepEqual(usageLimit('weekly limit reached · resets Dec 1, 9am (UTC)', at(10, 0)), {until: Date.UTC(2026, 11, 1, 9, 0)});
 });
 
+test('usageLimit: each name Claude Code gives a limit that holds every model', () => {
+    const now = at(10, 0);
+    for (const name of ['5-hour limit', 'session limit', 'weekly limit', 'usage limit', 'limit']) {
+        const error = `You've hit your ${name} · resets 3:20am (America/Los_Angeles)`;
+        assert.deepEqual(usageLimit(error, now), {until: at(11, 20)}, name);
+    }
+});
+
+test('usageLimit: a full context, or one model\'s own limit, holds nothing', () => {
+    assert.equal(usageLimit('Context limit reached · /compact or /clear to continue'), null);
+    assert.equal(usageLimit('You\'ve hit your Opus limit · resets 3:20am (America/Los_Angeles)'), null);
+});
+
+test('usageLimit: a reset in another year names the year', () => {
+    const error = 'You\'ve hit your weekly limit · resets Jan 2, 2027, 3:20pm (America/Los_Angeles)';
+    assert.deepEqual(usageLimit(error, Date.UTC(2026, 11, 30)), {until: Date.UTC(2027, 0, 2, 23, 20)});
+});
+
+test('usageLimit: a reset past a clock change is read at the offset the zone has then', () => {
+    // Los Angeles leaves summer time on Nov 1, 2026.
+    const error = 'You\'ve hit your weekly limit · resets Nov 3, 9am (America/Los_Angeles)';
+    assert.deepEqual(usageLimit(error, Date.UTC(2026, 9, 30)), {until: Date.UTC(2026, 10, 3, 17, 0)});
+});
+
 test('usageLimit: no reset named waits a quarter hour; another failure is none', () => {
     const now = at(10, 0);
     assert.deepEqual(usageLimit('Claude usage limit reached', now), {until: now + 15 * 60_000});
