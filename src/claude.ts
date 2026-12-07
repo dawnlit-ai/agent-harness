@@ -109,7 +109,7 @@ export async function claudeModels(exe: string): Promise<AgentModel[]> {
     }));
 }
 
-/** "2.1.288" from `claude --version`'s "2.1.288 (Claude Code)". */
+/** The version `claude --version` leads with: "<version> (Claude Code)". */
 async function versionOf(exe: string): Promise<string | null> {
     const said: string[] = [];
     try {

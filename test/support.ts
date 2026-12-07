@@ -8,7 +8,7 @@ export const isWindows = process.platform === 'win32';
 /** A fresh folder of the test's own. */
 export const tempDir = (name = 'agent-harness-'): string => mkdtempSync(join(tmpdir(), name));
 
-/** `agy models` as agy 1.5.16 prints it, its "Fetching…" line included. */
+/** `agy models` as agy prints it, its "Fetching…" line included. */
 export const AGY_MODELS = [
     'Fetching available models...',
     'gemini-4-neon-high\tGemini 4 Neon (High)',
@@ -33,7 +33,7 @@ export const AGY_MODELS = [
 export const USED_UP_UNTIL = '2099-01-01T00:00:00Z';
 
 /**
- * `agy -p /usage --output-format json` as agy 1.5.16 answers it, but with the
+ * `agy -p /usage --output-format json` as agy answers it, but with the
  * Claude and GPT group's week used up. Its unused 5-hour window resets at the
  * epoch, as agy says of a window nothing has been taken from.
  */

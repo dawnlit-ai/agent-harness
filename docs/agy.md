@@ -61,8 +61,8 @@ pair saved in agy's `/model` applies. agy matches a role by the model's name at
 a level, as `agyRoleNames` lists them, not by its id (`gemini-4-carbon-high`
 is not matched), and quietly uses its own choice for a name it cannot match or
 a model it does not offer in that role. agy says which those are only in its
-`/model`, not in `agy models` or `agy acp`: in agy 1.5.21 on a Google AI Pro
-plan, Gemini 4 Neon and Carbon and Claude Opus 5.5 were taken as planners,
+`/model`, not in `agy models` or `agy acp`: on a Google AI Pro plan,
+Gemini 4 Neon and Carbon and Claude Opus 5.5 were taken as planners,
 Gemini 4 Hydrogen and Claude Sonnet 5.5 were not, and its default planner was
 Gemini 4 Neon (High), whichever Orchestrator ran. The same model and level for
 both runs it as a single agent.

@@ -74,8 +74,8 @@ export function parseAgyModels(output: string): AgentModel[] {
  * agy's models as a picker offers them, its Orchestrators as one entry,
  * "Orchestrator", in the place agy lists the first: as agy's /model shows them.
  * `Orchestrator (Neon)`, `(Carbon)` and `(Argon)` plan with the planner set by
- * `agyOrchestrator`, or agy's default one when none is, whichever is started
- * (agy 1.5.21), so which one runs does not matter. The entry's id is `chosen`
+ * `agyOrchestrator`, or agy's default one when none is, whichever is started,
+ * so which one runs does not matter. The entry's id is `chosen`
  * when that is one of them, so a stored choice stays chosen, else the first agy
  * lists.
  */

@@ -11,12 +11,12 @@ const harness = createAgentHarness({
 harness.agents();                           // [{ id: 'claude', name: 'Claude Code' }, { id: 'agy', … }]
 harness.locate('agy');                      // 'C:\Users\…\AppData\Local\agy\bin\agy.exe', or null
 harness.detect('agy');                      // where it is installed, whatever the settings name
-await harness.models('claude');             // [{ id: 'opus', label: 'Opus 5.5', efforts: ['low', …] }, …]
+await harness.models('claude');             // [{ id: 'opus', label: 'Opus', efforts: ['low', …] }, …]
 await harness.models('agy', {refresh: true});
 await harness.status('agy');                // { version, ready, detail, usage: [{ label, percentUsed, resetsAt }] }
 await harness.usage('agy', {signal});       // the usage alone, which also updates heldUntil
 await harness.test('claude', typedPath);    // the status a path not yet saved would have
-harness.heldUntil('agy', 'claude-opus-5-5'); // when that model's quota is back, or 0
+harness.heldUntil('agy', modelId);          // when that model's quota is back, or 0
 harness.reader('claude');                   // a reader for one run's output: see "A run, as it goes"
 ```
 

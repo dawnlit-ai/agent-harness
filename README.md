@@ -43,7 +43,7 @@ const harness = createAgentHarness();
 
 harness.agents();               // [{ id: 'claude', name: 'Claude Code' }, { id: 'agy', … }]
 await harness.status('agy');    // { version, ready, detail, usage: [{ label, percentUsed, resetsAt }] }
-await harness.models('claude'); // [{ id: 'opus', label: 'Opus 5.5', efforts: ['low', …] }, …]
+await harness.models('claude'); // [{ id: 'opus', label: 'Opus', efforts: ['low', …] }, …]
 ```
 
 ## Documentation
