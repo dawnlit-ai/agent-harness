@@ -69,7 +69,7 @@ export function launcherTarget(script: string): string | null {
     } catch {
         return null;
     }
-    // `"%dp0%\node_modules\…\cli.js" %*` in npm's shims, `"%~dp0\…" %*` in older ones.
+    // npm's shim for a package whose bin is a JavaScript file ends in `"%dp0%\node_modules\…\cli.js" %*`; for one whose bin is a program, in `"%~dp0\node_modules\…\claude.exe" %*`.
     const named = [...text.matchAll(/"%~?dp0%?\\([^"]+)"\s+%\*/g)].at(-1)?.[1];
     return named ? resolve(dirname(script), named) : null;
 }
