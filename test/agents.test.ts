@@ -10,6 +10,7 @@ import {
     agyAgent,
     claudeAgent,
     claudeStreamReader,
+    codexAgent,
     createAgentHarness,
 } from '../dist/index.js';
 import { isWindows, tempDir } from './support.ts';
@@ -44,17 +45,19 @@ test('agents: the built-in ones first, then the app\'s, and one with a built-in\
     assert.deepEqual(createAgentHarness().agents(), [
         {id: 'claude', name: 'Claude Code'},
         {id: 'agy', name: 'Antigravity CLI'},
+        {id: 'codex', name: 'Codex CLI'},
     ]);
     const harness = createAgentHarness({agents: [myAgent(), {...claudeAgent, name: 'Claude (work)'}]});
     assert.deepEqual(harness.agents(), [
         {id: 'claude', name: 'Claude (work)'},
         {id: 'agy', name: 'Antigravity CLI'},
+        {id: 'codex', name: 'Codex CLI'},
         {id: 'my-agent', name: 'My Agent'},
     ]);
 });
 
 test('the built-in definitions are frozen: changed in place, they throw, and spread, they change one harness', () => {
-    for (const agent of [claudeAgent, agyAgent]) {
+    for (const agent of [claudeAgent, agyAgent, codexAgent]) {
         assert.ok(Object.isFrozen(agent));
         assert.throws(() => {
             (agent as AgentDefinition).installPaths = () => [];

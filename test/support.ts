@@ -1,4 +1,4 @@
-// Fixtures: what agy prints, and a stand-in agy that prints it.
+// Fixtures: what agy and Codex print, and stand-ins for them that print it.
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -120,6 +120,105 @@ export function fakeAgy(dir: string, {
         'esac',
         '',
     ].join('\n'));
+    chmodSync(exe, 0o755);
+    return exe;
+}
+
+/** When the account's limit comes back in the rate-limit fixture: 2099-01-01, in seconds. */
+export const CODEX_RESETS_AT = 4_070_908_800;
+
+/** What a signed-in Codex's app server answers, each by the method asked. */
+export const CODEX_ANSWERS: Record<string, unknown> = {
+    'account/read': {
+        account: {type: 'chatgpt', email: 'someone@example.com', planType: 'plus', workspaceName: null},
+        requiresOpenaiAuth: true,
+    },
+    'account/rateLimits/read': {
+        ordinaryUsageAllowed: true,
+        rateLimits: {
+            limitId: 'codex',
+            limitName: null,
+            primary: {usedPercent: 12.4, windowDurationMins: 300, resetsAt: 1_799_000_000},
+            secondary: {usedPercent: 100, windowDurationMins: 10_080, resetsAt: CODEX_RESETS_AT},
+            planType: 'plus',
+        },
+    },
+    'model/list': {
+        data: [
+            {
+                id: 'gpt-6-sol',
+                model: 'gpt-6-sol',
+                displayName: 'GPT-6-Sol',
+                description: 'Frontier model for complex work.',
+                hidden: false,
+                isDefault: true,
+                defaultReasoningEffort: 'medium',
+                supportedReasoningEfforts: [
+                    {reasoningEffort: 'low', description: 'Fast responses with lighter reasoning'},
+                    {reasoningEffort: 'medium', description: 'Balances speed and reasoning depth'},
+                    {reasoningEffort: 'high', description: 'Greater reasoning depth'},
+                ],
+            },
+            {
+                id: 'gpt-6-luna',
+                model: 'gpt-6-luna',
+                displayName: 'GPT-6-Luna',
+                description: 'Fast and affordable model for easier tasks.',
+                hidden: false,
+                supportedReasoningEfforts: [{reasoningEffort: 'low'}, {reasoningEffort: 'medium'}],
+            },
+            {id: 'codex-auto-review', displayName: 'Codex Auto Review', hidden: true, supportedReasoningEfforts: []},
+        ],
+        nextCursor: null,
+    },
+};
+
+/** What the stand-in Codex prints, each a fixture unless given. */
+export interface FakeCodexOutput {
+    /** By method; an answer given as `{error}` is answered as an error. */
+    answers?: Record<string, unknown>;
+    version?: string;
+}
+
+/**
+ * A stand-in for the Codex CLI in `dir`: answers `--version`, and as `codex
+ * app-server` each JSON-RPC call from the fixtures, a notification first as
+ * Codex sends them, then waits to be stopped. It is a Node script behind a
+ * launcher script (on Windows as npm would install it, so it is started
+ * through cmd).
+ */
+export function fakeCodex(dir: string, {
+    answers = CODEX_ANSWERS,
+    version = 'codex-cli 9.9.9'
+}: FakeCodexOutput = {}): string {
+    writeFileSync(join(dir, 'answers.json'), JSON.stringify(answers));
+    writeFileSync(join(dir, 'fake-codex.mjs'), [
+        "import { readFileSync } from 'node:fs';",
+        "import { createInterface } from 'node:readline';",
+        "const here = new URL('.', import.meta.url);",
+        "const [command] = process.argv.slice(2);",
+        `if (command === '--version') { console.log(${JSON.stringify(version)}); process.exit(0); }`,
+        "if (command !== 'app-server') { console.error('error: unknown command ' + command); process.exit(2); }",
+        "const answers = JSON.parse(readFileSync(new URL('answers.json', here), 'utf8'));",
+        "const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n');",
+        "createInterface({input: process.stdin}).on('line', (line) => {",
+        "    const call = JSON.parse(line);",
+        "    if (call.id === undefined) return;",
+        "    if (call.method === 'initialize') { send({id: call.id, result: {userAgent: 'fake'}}); send({method: 'skills/changed', params: {}}); return; }",
+        "    const answer = answers[call.method];",
+        "    if (answer === undefined) send({id: call.id, error: {code: -32601, message: 'unknown method ' + call.method}});",
+        "    else if (answer && answer.error) send({id: call.id, error: answer.error});",
+        "    else send({id: call.id, result: answer});",
+        "});",
+        '',
+    ].join('\n'));
+    if (isWindows) {
+        const exe = join(dir, 'codex.cmd');
+        writeFileSync(exe, ['@echo off', `"${process.execPath}" "%~dp0fake-codex.mjs" %*`, ''].join('\r\n'));
+        return exe;
+    }
+    const exe = join(dir, 'codex');
+    writeFileSync(exe, ['#!/bin/sh', `exec "${process.execPath}" "$(dirname "$0")/fake-codex.mjs" "$@"`, ''].join('\n'));
     chmodSync(exe, 0o755);
     return exe;
 }

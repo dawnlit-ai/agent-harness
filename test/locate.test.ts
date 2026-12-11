@@ -33,6 +33,27 @@ test('locateAgent: agy\'s own installer folder on Windows', {skip: !isWindows &&
     assert.equal(locateAgent('agy', {home, env: {LOCALAPPDATA: local, PATH: ''}}), installed);
 });
 
+test('locateAgent: Codex\'s standalone installer folders on Windows, the one it links first', {skip: !isWindows && 'Windows only'}, () => {
+    const home = tempDir();
+    const local = tempDir();
+    const codexHome = tempDir();
+    const kept = touch(codexHome, 'packages', 'standalone', 'current', 'bin', 'codex.exe');
+    touch(home, '.local', 'bin', 'codex.exe');
+    assert.equal(locateAgent('codex', {home, env: {LOCALAPPDATA: local, CODEX_HOME: codexHome, PATH: ''}}), kept);
+    const linked = touch(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
+    assert.equal(locateAgent('codex', {home, env: {LOCALAPPDATA: local, CODEX_HOME: codexHome, PATH: ''}}), linked);
+});
+
+test('locateAgent: the version Codex\'s standalone installer keeps, in ~/.codex or CODEX_HOME', {skip: isWindows && 'not on Windows'}, () => {
+    const home = tempDir();
+    const installed = touch(home, '.codex', 'packages', 'standalone', 'current', 'bin', 'codex');
+    touch(home, '.local', 'bin', 'codex');
+    assert.equal(locateAgent('codex', {home, env: {PATH: ''}}), installed);
+    const codexHome = tempDir();
+    const moved = touch(codexHome, 'packages', 'standalone', 'current', 'bin', 'codex');
+    assert.equal(locateAgent('codex', {home, env: {CODEX_HOME: codexHome, PATH: ''}}), moved);
+});
+
 test('locateAgent: the first folder on the PATH that has it', {skip: systemWide('agy') && 'agy is installed system-wide here'}, () => {
     const home = tempDir();
     const first = tempDir();

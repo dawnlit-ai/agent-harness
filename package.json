@@ -1,7 +1,7 @@
 {
   "name": "@dawnlit/agent-harness",
   "version": "0.4.0",
-  "description": "For any app that works through the agent CLIs a user has installed — Claude Code and the Antigravity CLI: find each, check its sign-in, models and usage, start it on any OS, and read its runs into the same events.",
+  "description": "For any app that works through the agent CLIs a user has installed — Claude Code, the Antigravity CLI and the Codex CLI: find each, check its sign-in, models and usage, start it on any OS, and read its runs into the same events.",
   "license": "Apache-2.0",
   "author": "Dawnlit",
   "homepage": "https://github.com/dawnlit-ai/agent-harness#readme",
@@ -17,6 +17,8 @@
     "claude",
     "antigravity",
     "agy",
+    "codex",
+    "openai",
     "agent",
     "agent-cli",
     "cli",

@@ -1,7 +1,7 @@
 # Add an agent
 
 An agent CLI is taught to the harness as an `AgentDefinition`, which is how
-`claudeAgent` and `agyAgent` are written too. Only `id`, `name` and `check` are
+`claudeAgent`, `agyAgent` and `codexAgent` are written too. Only `id`, `name` and `check` are
 needed:
 
 ```ts
@@ -40,6 +40,6 @@ its own:
 
 An agent the app adds is listed after the built-in ones. One with a built-in
 agent's id takes its place, so a built-in one can be changed by spreading it:
-`{...claudeAgent, installPaths: () => [companyPath]}`. `claudeAgent` and
-`agyAgent` themselves are frozen, as every harness shares them, so a change
+`{...claudeAgent, installPaths: () => [companyPath]}`. `claudeAgent`,
+`agyAgent` and `codexAgent` themselves are frozen, as every harness shares them, so a change
 to one in place throws rather than reaching every harness.

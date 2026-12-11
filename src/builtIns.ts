@@ -1,11 +1,12 @@
 import type { AgentDefinition } from './agent.js';
 import { agyAgent } from './agy.js';
 import { claudeAgent } from './claude.js';
+import { codexAgent } from './codex.js';
 import { findAgent, type LocateOptions } from './locate.js';
 import type { BuiltInAgentId } from './types.js';
 
 /** The agents every harness knows, in the order it lists them. */
-export const BUILT_IN_AGENTS: readonly AgentDefinition[] = [claudeAgent, agyAgent];
+export const BUILT_IN_AGENTS: readonly AgentDefinition[] = [claudeAgent, agyAgent, codexAgent];
 
 /**
  * Where a built-in agent's CLI, or that of an agent's definition, is installed:

@@ -8,7 +8,7 @@ const harness = createAgentHarness({
     executable: (id) => settings.agentPaths[id] || undefined,
 });
 
-harness.agents();                           // [{ id: 'claude', name: 'Claude Code' }, { id: 'agy', … }]
+harness.agents();                           // [{ id: 'claude', name: 'Claude Code' }, { id: 'agy', … }, { id: 'codex', … }]
 harness.locate('agy');                      // 'C:\Users\…\AppData\Local\agy\bin\agy.exe', or null
 harness.detect('agy');                      // where it is installed, whatever the settings name
 await harness.models('claude');             // [{ id: 'opus', label: 'Opus', efforts: ['low', …] }, …]
@@ -29,6 +29,7 @@ harness.reader('claude');                   // a reader for one run's output: se
   keeps are its own, not shared with another harness.
 - Model ids are the agent's own. agy's come with levels, and its Orchestrators
   with two roles: see [agy](agy.md#model-ids-and-levels).
+- Codex is asked through its app server: see [Codex](codex.md).
 
 The reader is described in [A run, as it goes](runs.md), and teaching the
 harness another agent CLI in [Add an agent](add-an-agent.md).
@@ -47,9 +48,14 @@ an app opened from the Finder has no shell PATH to find it by — then the PATH.
 |----------|----------------------------------------------------------|-------------------------------------------------------|
 | `claude` | `~\.local\bin\claude.exe`                                | `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
 | `agy`    | `%LOCALAPPDATA%\agy\bin\agy.exe`, `~\.local\bin\agy.exe` | the same three                                        |
+| `codex`  | `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe`, `~\.codex\packages\standalone\current\bin\codex.exe`, `~\.local\bin\codex.exe` | `~/.codex/packages/standalone/current/bin`, then the same three |
 | added    | its `installPaths`, `~\.local\bin\<command>.exe`         | its `installPaths`, then the same three               |
 
-On the PATH, Windows' launcher scripts (`claude.cmd`, as npm installs it) are
+Codex's standalone installer keeps its current version in `~/.codex`, or in
+`CODEX_HOME` when that is set, and on Windows links it into
+`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`.
+
+On the PATH, Windows' launcher scripts (`claude.cmd` or `codex.cmd`, as npm installs them) are
 found too, after a folder's program. `spawnAgent` and `runCommand` start one
 through cmd; the Agent SDK is handed the program or `cli.js` the script names.
 

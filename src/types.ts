@@ -3,19 +3,20 @@
  * can import them, through `@dawnlit/agent-harness/models`, as well.
  */
 
-/** The agent CLIs built into the harness: Claude Code (`claude`) and the Antigravity CLI (`agy`). */
-export type BuiltInAgentId = 'claude' | 'agy';
+/** The agent CLIs built into the harness: Claude Code (`claude`), the Antigravity CLI (`agy`) and the Codex CLI (`codex`). */
+export type BuiltInAgentId = 'claude' | 'agy' | 'codex';
 
 /** An agent's id: a built-in one's, or that of one the app adds. */
 export type AgentId = BuiltInAgentId | (string & {});
 
 /** The built-in agents, in the order the harness lists them. */
-export const AGENT_IDS: readonly BuiltInAgentId[] = ['claude', 'agy'];
+export const AGENT_IDS: readonly BuiltInAgentId[] = ['claude', 'agy', 'codex'];
 
 /** What each built-in agent is called where its status is shown. */
 export const AGENT_NAMES: Readonly<Record<BuiltInAgentId, string>> = {
     claude: 'Claude Code',
     agy: 'Antigravity CLI',
+    codex: 'Codex CLI',
 };
 
 /** One model an agent offers. */
@@ -24,7 +25,7 @@ export interface AgentModel {
     id: string;
     /** "Opus", "Gemini 4 Argon". */
     label: string;
-    /** What the agent says of it. Claude's only: agy says nothing. */
+    /** What the agent says of it: Claude's and Codex's, as agy says nothing. */
     description?: string;
     /** The model an alias stands for today, e.g. `claude-opus-5-5`. Claude's only. */
     resolvedModel?: string;
