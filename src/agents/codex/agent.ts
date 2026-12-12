@@ -50,75 +50,112 @@ function unreachable(e: unknown, exe: string): string {
     return error.message;
 }
 
+/** A `codex app-server` started for the harness, asked one call after another. */
+interface AppServer {
+    /**
+     * Codex's answer to one call, which is an error when Codex answered with
+     * one. Rejects when the server could not start, exits, is cancelled or
+     * does not answer in time, before it answers.
+     */
+    ask(method: string, params?: Loose): Promise<Answer>;
+}
+
 /**
- * Asks `codex app-server` each of `calls`, and stops it once all are answered:
- * an answer each, in order, which is an error when Codex answered with one.
- * Rejects when the server cannot start, exits first, or does not answer in time.
+ * Starts `codex app-server`, gives it to `use`, and stops it once what `use`
+ * returns has settled. Within APP_SERVER_TIMEOUT_MS of starting it, or until
+ * `signal` aborts, it answers; then whatever is still asked rejects.
  */
-export function askAppServer(exe: string, calls: {
-    method: string;
-    params?: Loose
-}[], signal?: AbortSignal): Promise<Answer[]> {
+async function withAppServer<T>(exe: string, signal: AbortSignal | undefined, use: (server: AppServer) => Promise<T>): Promise<T> {
     const timeout = AbortSignal.timeout(APP_SERVER_TIMEOUT_MS);
     const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    return new Promise((resolve, reject) => {
-        if (stop.aborted) {
-            reject(new Error('Codex was not asked: the request was cancelled.'));
-            return;
-        }
-        let child: ChildProcessWithoutNullStreams;
-        try {
-            // Out of any folder of the user's, which Codex would otherwise take for a project.
-            child = spawnAgent(exe, ['app-server'], {cwd: homedir()});
-        } catch (e) {
-            reject(e);
-            return;
-        }
-        const answers = new Map<number, Answer>();
-        let stderr = '';
-        let settled = false;
-        const finish = (done: () => void): void => {
-            if (settled) return;
-            settled = true;
-            stop.removeEventListener('abort', abort);
-            killTree(child);
-            done();
-        };
-        const abort = (): void => finish(() => reject(new Error(timeout.aborted
-            ? `Codex did not answer within ${APP_SERVER_TIMEOUT_MS / 1000} seconds.`
-            : 'Asking Codex was cancelled.')));
-        stop.addEventListener('abort', abort, {once: true});
+    if (stop.aborted) throw new Error('Codex was not asked: the request was cancelled.');
+    // Out of any folder of the user's, which Codex would otherwise take for a project.
+    const child: ChildProcessWithoutNullStreams = spawnAgent(exe, ['app-server'], {cwd: homedir()});
 
-        createInterface({input: child.stdout}).on('line', (line) => {
-            let message: unknown;
-            try {
-                message = JSON.parse(line);
-            } catch {
+    const waiting = new Map<number, { resolve(answer: Answer): void; reject(e: unknown): void }>();
+    let stopped: unknown;
+    let stderr = '';
+    let lastId = 0;
+    /** Ends every call still asked, and every call asked from now on, with `reason`. */
+    const end = (reason: unknown): void => {
+        if (stopped) return;
+        stopped = reason;
+        stop.removeEventListener('abort', abort);
+        killTree(child);
+        for (const call of waiting.values()) call.reject(reason);
+        waiting.clear();
+    };
+    const abort = (): void => end(new Error(timeout.aborted
+        ? `Codex did not answer within ${APP_SERVER_TIMEOUT_MS / 1000} seconds.`
+        : 'Asking Codex was cancelled.'));
+    stop.addEventListener('abort', abort, {once: true});
+
+    createInterface({input: child.stdout}).on('line', (line) => {
+        let message: unknown;
+        try {
+            message = JSON.parse(line);
+        } catch {
+            return;
+        }
+        // Answers carry their call's id; notifications carry none, and initialize's is 0.
+        if (!isObject(message) || typeof message.id !== 'number') return;
+        const call = waiting.get(message.id);
+        if (!call) return;
+        waiting.delete(message.id);
+        call.resolve({result: message.result, error: message.error});
+    });
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-4000)));
+    child.on('error', (e) => end(e));
+    child.on('close', (code) => end(new Error(lastLine(stderr) || `codex app-server exited with ${code}.`)));
+    child.stdin.on('error', () => undefined);
+    const send = (message: Loose): void => void child.stdin.write(JSON.stringify(message) + '\n');
+    // stdin stays open: the server stops when it closes, perhaps before it has answered.
+    send({id: 0, method: 'initialize', params: {clientInfo: CLIENT}});
+    send({method: 'initialized'});
+
+    const server: AppServer = {
+        ask: (method, params = {}) => new Promise((resolve, reject) => {
+            if (stopped) {
+                reject(stopped);
                 return;
             }
-            // Answers carry their call's id; notifications carry none, and initialize's is 0.
-            if (!isObject(message) || typeof message.id !== 'number' || message.id < 1 || message.id > calls.length) return;
-            answers.set(message.id, {result: message.result, error: message.error});
-            if (answers.size === calls.length) finish(() => resolve(calls.map((_, i) => answers.get(i + 1) ?? {})));
-        });
-        child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-4000)));
-        child.on('error', (e) => finish(() => reject(e)));
-        child.on('close', (code) => finish(() => reject(new Error(lastLine(stderr) || `codex app-server exited with ${code}.`))));
-        child.stdin.on('error', () => undefined);
-        const lines = [
-            {id: 0, method: 'initialize', params: {clientInfo: CLIENT}},
-            {method: 'initialized'},
-            ...calls.map((call, i) => ({id: i + 1, method: call.method, params: call.params ?? {}})),
-        ];
-        // stdin stays open: the server stops when it closes, perhaps before it has answered.
-        child.stdin.write(lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
-    });
+            const id = ++lastId;
+            waiting.set(id, {resolve, reject});
+            send({id, method, params});
+        }),
+    };
+    try {
+        return await use(server);
+    } finally {
+        end(new Error('Codex was asked after the harness was done asking it.'));
+    }
+}
+
+/**
+ * Every page of `model/list` as one answer, each page asked with the cursor the
+ * one before it ended in, or the first error Codex answered with.
+ */
+async function listModels(server: AppServer): Promise<Answer> {
+    const data: unknown[] = [];
+    const asked = new Set<string>();
+    let cursor: string | undefined;
+    do {
+        const answer = await server.ask('model/list', cursor ? {cursor} : {});
+        if (answer.error) return answer;
+        const page: Loose = answer.result ?? {};
+        if (Array.isArray(page.data)) data.push(...page.data);
+        const next: unknown = page.nextCursor;
+        // A cursor asked with before would only list its page again.
+        cursor = typeof next === 'string' && next && !asked.has(next) ? next : undefined;
+        if (cursor) asked.add(cursor);
+    } while (cursor);
+    return {result: {data}};
 }
 
 /** An answer's result, or a rejection with what Codex said went wrong. */
-function resultOf(answer: Answer | undefined, what: string): Loose {
-    if (answer?.error) throw new Error(`Codex did not give ${what}: ${answer.error.message ?? 'it answered with an error'}`);
-    return answer?.result ?? {};
+function resultOf(answer: Answer, what: string): Loose {
+    if (answer.error) throw new Error(`Codex did not give ${what}: ${answer.error.message ?? 'it answered with an error'}`);
+    return answer.result ?? {};
 }
 
 /** The models `model/list` answers with that Codex does not hide, each with the reasoning efforts it takes. */
@@ -164,13 +201,28 @@ export function readUsage(result: Loose): UsageWindow[] {
     }));
 }
 
-/** Who `account/read` says is signed in, or null when no one is. */
+/**
+ * Who `account/read` says is signed in, or null when no one is: with ChatGPT,
+ * as who and on which plan, or with an API key, Amazon Bedrock or Google Cloud.
+ */
 export function signedInAs(result: Loose): string | null {
     const account: unknown = result.account;
     if (!isObject(account)) return null;
-    if (account.type === 'apiKey') return 'Using an API key';
-    const who = typeof account.email === 'string' && account.email ? `Signed in as ${account.email}` : 'Signed in with ChatGPT';
-    return [who, typeof account.planType === 'string' ? account.planType : ''].filter(Boolean).join(' · ');
+    switch (account.type) {
+        case 'chatgpt': {
+            const who = typeof account.email === 'string' && account.email ? `Signed in as ${account.email}` : 'Signed in with ChatGPT';
+            return [who, typeof account.planType === 'string' ? account.planType : ''].filter(Boolean).join(' · ');
+        }
+        case 'apiKey':
+            return 'Using an API key';
+        case 'amazonBedrock':
+            return 'Using Amazon Bedrock';
+        case 'gcp':
+            return 'Using Google Cloud';
+        default:
+            // A way of signing in newer than the harness: someone is, but how is not said.
+            return 'Signed in';
+    }
 }
 
 /** The version `codex --version` gives after its name: "codex-cli <version>". */
@@ -185,11 +237,11 @@ async function versionOf(exe: string, signal: AbortSignal): Promise<string | nul
 export async function codexCheck(exe: string, {signal}: { signal: AbortSignal }): Promise<AgentCheck> {
     const version = versionOf(exe, signal).catch(() => null);
     try {
-        const [account, limits, models] = await askAppServer(exe, [
-            {method: 'account/read'},
-            {method: 'account/rateLimits/read'},
-            {method: 'model/list'},
-        ], signal);
+        const [account, limits, models] = await withAppServer(exe, signal, (server) => Promise.all([
+            server.ask('account/read'),
+            server.ask('account/rateLimits/read'),
+            listModels(server),
+        ]));
         const who = signedInAs(resultOf(account, 'its sign-in'));
         if (!who) return {
             version: await version,
@@ -198,14 +250,14 @@ export async function codexCheck(exe: string, {signal}: { signal: AbortSignal })
             usage: []
         };
         // An API key has no plan limits to read.
-        const usage = limits?.error ? [] : readUsage(limits?.result ?? {});
-        if (!limits?.error) noteUsage(limits?.result ?? {});
+        const usage = limits.error ? [] : readUsage(limits.result ?? {});
+        if (!limits.error) noteUsage(limits.result ?? {});
         return {
             version: await version,
             ready: true,
             detail: who,
             usage,
-            ...(models?.error ? {} : {models: readModels(models?.result ?? {})}),
+            ...(models.error ? {} : {models: readModels(models.result ?? {})}),
         };
     } catch (e) {
         return {version: await version, ready: false, detail: unreachable(e, exe), usage: []};
@@ -214,7 +266,7 @@ export async function codexCheck(exe: string, {signal}: { signal: AbortSignal })
 
 /** The models the account offers. Rejects, saying why, when Codex cannot list them. */
 export async function codexModels(exe: string): Promise<AgentModel[]> {
-    const [answer] = await askAppServer(exe, [{method: 'model/list'}]).catch((e: unknown) => {
+    const answer = await withAppServer(exe, undefined, listModels).catch((e: unknown) => {
         throw new Error(unreachable(e, exe));
     });
     const models = readModels(resultOf(answer, 'its models'));
@@ -224,7 +276,7 @@ export async function codexModels(exe: string): Promise<AgentModel[]> {
 
 /** The plan's usage as it stands, which also tells `codexHeldUntil` whether it is used up. */
 export async function codexUsage(exe: string, signal?: AbortSignal): Promise<UsageWindow[]> {
-    const [answer] = await askAppServer(exe, [{method: 'account/rateLimits/read'}], signal).catch((e: unknown) => {
+    const answer = await withAppServer(exe, signal, (server) => server.ask('account/rateLimits/read')).catch((e: unknown) => {
         throw new Error(unreachable(e, exe));
     });
     const result = resultOf(answer, 'its usage');

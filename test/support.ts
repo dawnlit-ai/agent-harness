@@ -130,7 +130,7 @@ export function fakeAgy(dir: string, {
 export const CODEX_RESETS_AT = 4_070_908_800;
 
 /** Some of what Codex's app server answers, at any depth, each field typed as Codex types it. */
-type PartOf<T> = T extends object ? { [K in keyof T]?: PartOf<T[K]> } : T;
+export type PartOf<T> = T extends object ? { [K in keyof T]?: PartOf<T[K]> } : T;
 
 /**
  * What a signed-in Codex's app server answers, each by the method asked:
@@ -183,7 +183,10 @@ export const CODEX_ANSWERS: Record<string, unknown> = {
 
 /** What the stand-in Codex prints, each a fixture unless given. */
 export interface FakeCodexOutput {
-    /** By method; an answer given as `{error}` is answered as an error. */
+    /**
+     * By method, and a page after the first by method and cursor (`'model/list
+     * page-2'`); an answer given as `{error}` is answered as an error.
+     */
     answers?: Record<string, unknown>;
     version?: string;
 }
@@ -213,7 +216,8 @@ export function fakeCodex(dir: string, {
         "    const call = JSON.parse(line);",
         "    if (call.id === undefined) return;",
         "    if (call.method === 'initialize') { send({id: call.id, result: {userAgent: 'fake'}}); send({method: 'skills/changed', params: {}}); return; }",
-        "    const answer = answers[call.method];",
+        "    const cursor = call.params && call.params.cursor;",
+        "    const answer = answers[cursor ? call.method + ' ' + cursor : call.method];",
         "    if (answer === undefined) send({id: call.id, error: {code: -32601, message: 'unknown method ' + call.method}});",
         "    else if (answer && answer.error) send({id: call.id, error: answer.error});",
         "    else send({id: call.id, result: answer});",

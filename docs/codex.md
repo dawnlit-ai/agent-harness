@@ -9,11 +9,13 @@ Codex is asked through its app server (`codex app-server`, JSON-RPC a line at a
 time on stdin and stdout), which the harness starts, asks and stops. Nothing it
 is asked runs on a model:
 
-- `account/read`: who is signed in, with ChatGPT and its plan or with an API key.
+- `account/read`: who is signed in, with ChatGPT and its plan, or with an API
+  key, Amazon Bedrock or Google Cloud.
 - `account/rateLimits/read`: each window of the plan's limits, as used and when
   it resets ("Codex · 5 hours", "Codex · week"). An API key has none.
 - `model/list`: the models the account offers, those Codex hides left out, each
-  with the reasoning efforts it takes.
+  with the reasoning efforts it takes. Each page after the first is asked with
+  the cursor the one before ended in.
 
 While a window of the account's limit is used up, `heldUntil` holds every model
 until it resets, as the limit belongs to the account.

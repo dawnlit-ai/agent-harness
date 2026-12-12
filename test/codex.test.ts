@@ -6,7 +6,8 @@ import test from 'node:test';
 import { readModels, readUsage, signedInAs } from '../dist/agents/codex/agent.js';
 import { codexHeldUntil, noteUsage } from '../dist/agents/codex/limit.js';
 import { CODEX_NOT_INSTALLED, codexAgent, createAgentHarness } from '../dist/index.js';
-import { CODEX_ANSWERS, CODEX_RESETS_AT, fakeCodex, isWindows, tempDir } from './support.ts';
+import type { GetAccountResponse, ModelListResponse } from './codexAppServer.ts';
+import { CODEX_ANSWERS, CODEX_RESETS_AT, fakeCodex, isWindows, type PartOf, tempDir } from './support.ts';
 
 const answer = (method: string): Record<string, unknown> => CODEX_ANSWERS[method] as Record<string, unknown>;
 
@@ -63,6 +64,13 @@ test('signedInAs: who, and the plan; an API key; no one', () => {
     assert.equal(signedInAs({account: null, requiresOpenaiAuth: true}), null);
 });
 
+test('signedInAs: Amazon Bedrock and Google Cloud by name, and a way newer than the harness not taken for ChatGPT', () => {
+    const bedrock = {account: {type: 'amazonBedrock', usesCodexManagedCredentials: true}} satisfies PartOf<GetAccountResponse>;
+    assert.equal(signedInAs(bedrock), 'Using Amazon Bedrock');
+    assert.equal(signedInAs({account: {type: 'gcp'}} satisfies PartOf<GetAccountResponse>), 'Using Google Cloud');
+    assert.equal(signedInAs({account: {type: 'somewhereNewer', email: 'someone@example.com'}}), 'Signed in');
+});
+
 test('status: Codex\'s version, sign-in and plan usage, from its app server', async () => {
     const codex = fakeCodex(tempDir());
     const harness = createAgentHarness({executable: (id) => (id === 'codex' ? codex : undefined)});
@@ -87,6 +95,44 @@ test('models: the status check\'s list is reused, and asked again on refresh', a
     fakeCodex(dir, {answers: {...CODEX_ANSWERS, 'model/list': {data: []}}});
     assert.deepEqual((await harness.models('codex')).map((m) => m.id), ['gpt-6-sol', 'gpt-6-luna']);
     await assert.rejects(harness.models('codex', {refresh: true}), {message: 'Codex listed no models.'});
+});
+
+/** A page of `model/list`, a model by each id, ending in `nextCursor`. */
+const page = (ids: string[], nextCursor: string | null) => ({
+    data: ids.map((id) => ({id, displayName: id.toUpperCase(), hidden: false, supportedReasoningEfforts: []})),
+    nextCursor,
+}) satisfies PartOf<ModelListResponse>;
+
+test('models: every page Codex lists them in, asked for on its own and by the status check', async () => {
+    const codex = fakeCodex(tempDir(), {
+        answers: {
+            ...CODEX_ANSWERS,
+            'model/list': page(['gpt-6-sol'], 'page-2'),
+            'model/list page-2': page(['gpt-6-luna'], 'page-3'),
+            'model/list page-3': page(['gpt-6-terra'], null),
+        },
+    });
+    const all = ['gpt-6-sol', 'gpt-6-luna', 'gpt-6-terra'];
+    assert.deepEqual((await createAgentHarness({executable: () => codex}).models('codex')).map((m) => m.id), all);
+    const checked = createAgentHarness({executable: () => codex});
+    assert.equal((await checked.status('codex')).ready, true);
+    assert.deepEqual((await checked.models('codex')).map((m) => m.id), all);
+});
+
+test('models: a cursor Codex has given before is not asked with again, and a page it cannot give fails the list', async () => {
+    const again = fakeCodex(tempDir(), {
+        answers: {
+            ...CODEX_ANSWERS,
+            'model/list': page(['gpt-6-sol'], 'again'),
+            'model/list again': page(['gpt-6-luna'], 'again'),
+        },
+    });
+    assert.deepEqual((await createAgentHarness({executable: () => again}).models('codex')).map((m) => m.id), ['gpt-6-sol', 'gpt-6-luna']);
+
+    const failing = fakeCodex(tempDir(), {answers: {...CODEX_ANSWERS, 'model/list': page(['gpt-6-sol'], 'gone')}});
+    await assert.rejects(createAgentHarness({executable: () => failing}).models('codex'), {
+        message: 'Codex did not give its models: unknown method model/list',
+    });
 });
 
 test('usage: asked of Codex on its own', async () => {
