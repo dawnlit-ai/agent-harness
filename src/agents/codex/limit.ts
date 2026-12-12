@@ -1,9 +1,9 @@
 import { isObject, type Loose } from '../../loose.js';
 
 /**
- * Codex's usage limit belongs to the account: once its app server says a window
- * of it is used up, every model waits for it to come back. A run that stopped on
- * it says so in its error, which is read here too.
+ * Codex's usage limit belongs to the account: once its app server says it is
+ * used up, every model waits for it to come back. A run that stopped on it says
+ * so in its error, which is read here too.
  */
 
 /**
@@ -68,21 +68,56 @@ function tryAgainAt(error: string, now: number): number | null {
     return Number.isNaN(at) ? null : at;
 }
 
-/** When the account's own limit comes back, while one of its windows is used up. */
+/** When Codex says the limit is used up but not when it comes back: long enough not to hammer it, short enough to notice it lifting. */
+const FALLBACK_MS = 15 * 60_000;
+
+/** When the account's own limit comes back, while it is used up. */
 let heldUntil = 0;
+/** Whether Codex itself said it was, which its windows do not undo before then. */
+let saidHeld = false;
 
 /**
- * Notes from `account/rateLimits/read` whether the account's limit is used up
- * and until when, for `codexHeldUntil`. A limit of one model's (it has a name of
- * its own) holds only that model, so only the account's is noted.
+ * What Codex itself says of the account's ordinary usage, as its own client
+ * reads it: held when the limit or a spend cap is reached, or when usage is not
+ * allowed and there are no credits to go on with; free when it is allowed, or
+ * credits go on. Null when it does not say: an older Codex leaves it out, and
+ * one that could not check the account answers null.
  */
-export function noteUsage(result: Loose): void {
-    const limit: unknown = result.rateLimits;
-    const windows = isObject(limit) ? [limit.primary, limit.secondary].filter(isObject) : [];
-    const back = windows
+function codexSays(result: Loose, limit: Loose): 'held' | 'free' | null {
+    const reached = limit.spendControlReached === true || (typeof limit.rateLimitReachedType === 'string' && limit.rateLimitReachedType !== '');
+    if (reached) return 'held';
+    const allowed: unknown = result.ordinaryUsageAllowed;
+    if (typeof allowed !== 'boolean') return null;
+    const credits = isObject(limit.credits) && (limit.credits.unlimited === true || limit.credits.hasCredits === true);
+    return allowed || credits ? 'free' : 'held';
+}
+
+/**
+ * Notes from `account/rateLimits/read`, answered at `now`, whether the account's
+ * limit is used up and until when, for `codexHeldUntil`. What Codex says of it
+ * decides; when it says nothing, its windows do: used up until the last of
+ * those at 100% resets. A limit of one model's (it has a name of its own) holds
+ * only that model, so only the account's is noted.
+ */
+export function noteUsage(result: Loose, now: number = Date.now()): void {
+    const limit: Loose = isObject(result.rateLimits) ? result.rateLimits : {};
+    const back = Math.max(0, ...[limit.primary, limit.secondary]
+        .filter(isObject)
         .filter((w) => Number(w.usedPercent) >= 100 && Number(w.resetsAt) > 0)
-        .map((w) => Number(w.resetsAt) * 1000);
-    heldUntil = back.length > 0 ? Math.max(...back) : 0;
+        .map((w) => Number(w.resetsAt) * 1000));
+    const said = codexSays(result, limit);
+    if (said === 'free') {
+        heldUntil = 0;
+        saidHeld = false;
+    } else if (said === 'held') {
+        heldUntil = back > now ? back : now + FALLBACK_MS;
+        saidHeld = true;
+    } else {
+        // A window back under 100% does not prove the limit has come back, so one Codex said is kept to its time.
+        const kept = saidHeld && heldUntil > now ? heldUntil : 0;
+        heldUntil = Math.max(back, kept);
+        saidHeld = kept > 0;
+    }
 }
 
 /** When the account's limit comes back, or 0 when it has some left, as far as Codex last said. It holds every model alike. */

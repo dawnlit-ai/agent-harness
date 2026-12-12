@@ -142,7 +142,7 @@ export const CODEX_ANSWERS: Record<string, unknown> = {
         requiresOpenaiAuth: true,
     } satisfies PartOf<GetAccountResponse>,
     'account/rateLimits/read': {
-        ordinaryUsageAllowed: true,
+        ordinaryUsageAllowed: false,
         rateLimits: {
             limitId: 'codex',
             limitName: null,

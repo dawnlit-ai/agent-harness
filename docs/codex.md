@@ -17,8 +17,19 @@ is asked runs on a model:
   with the reasoning efforts it takes. Each page after the first is asked with
   the cursor the one before ended in.
 
-While a window of the account's limit is used up, `heldUntil` holds every model
-until it resets, as the limit belongs to the account.
+While the account's limit is used up, `heldUntil` holds every model, as the
+limit belongs to the account. Whether it is used up, the rate limits' answer
+decides as Codex's own client reads it:
+
+- **Free** when `ordinaryUsageAllowed` is true, or the account has credits to
+  go on with, whatever its windows show.
+- **Held** when it is false with no credits, or a spend cap or limit is
+  reached (`spendControlReached`, `rateLimitReachedType`): until the last
+  window at 100% resets, or with none, for 15 minutes.
+- **The windows decide** when it is null (Codex could not check the account)
+  or left out (an older Codex): held until the last at 100% resets. They do
+  not lift a hold Codex itself gave before its time, as a window back under
+  100% does not prove the limit has come back.
 
 ## A run
 

@@ -6,7 +6,7 @@ import test from 'node:test';
 import { readModels, readUsage, signedInAs } from '../dist/agents/codex/agent.js';
 import { codexHeldUntil, noteUsage } from '../dist/agents/codex/limit.js';
 import { CODEX_NOT_INSTALLED, codexAgent, createAgentHarness } from '../dist/index.js';
-import type { GetAccountResponse, ModelListResponse } from './codexAppServer.ts';
+import type { GetAccountRateLimitsResponse, GetAccountResponse, ModelListResponse } from './codexAppServer.ts';
 import { CODEX_ANSWERS, CODEX_RESETS_AT, fakeCodex, isWindows, type PartOf, tempDir } from './support.ts';
 
 const answer = (method: string): Record<string, unknown> => CODEX_ANSWERS[method] as Record<string, unknown>;
@@ -49,11 +49,58 @@ test('readUsage: a limit of its own is named, and one without a window or a rese
     ]);
 });
 
-test('codexHeldUntil: while a window of the account\'s limit is used up, every model waits for it', () => {
+/** An answer of `account/rateLimits/read`, checked against Codex's types. */
+const limits = (answer: PartOf<GetAccountRateLimitsResponse>): PartOf<GetAccountRateLimitsResponse> => answer;
+const usedUp = {usedPercent: 100, windowDurationMins: 10_080, resetsAt: CODEX_RESETS_AT};
+const someLeft = {usedPercent: 40, windowDurationMins: 300, resetsAt: CODEX_RESETS_AT};
+const FIFTEEN_MINUTES = 15 * 60_000;
+
+test('codexHeldUntil: while Codex says the account\'s limit is used up, every model waits for its window to reset', () => {
     noteUsage(answer('account/rateLimits/read'));
     assert.equal(codexHeldUntil(), CODEX_RESETS_AT * 1000);
     assert.equal(codexAgent.heldUntil?.('gpt-6-luna'), CODEX_RESETS_AT * 1000);
-    noteUsage({rateLimits: {primary: {usedPercent: 40, resetsAt: CODEX_RESETS_AT}}});
+    noteUsage(limits({ordinaryUsageAllowed: true, rateLimits: {primary: someLeft}}));
+    assert.equal(codexHeldUntil(), 0);
+});
+
+test('codexHeldUntil: Codex allowing usage, or credits going on, holds nothing, whatever the windows show', () => {
+    noteUsage(limits({ordinaryUsageAllowed: true, rateLimits: {secondary: usedUp}}));
+    assert.equal(codexHeldUntil(), 0);
+    const credits = {hasCredits: true, unlimited: false, balance: '12'};
+    noteUsage(limits({ordinaryUsageAllowed: false, rateLimits: {secondary: usedUp, credits}}));
+    assert.equal(codexHeldUntil(), 0);
+});
+
+test('codexHeldUntil: a limit Codex says is reached holds until its window resets or, with none used up, for 15 minutes', () => {
+    const now = Date.now();
+    noteUsage(limits({ordinaryUsageAllowed: false, rateLimits: {primary: someLeft}}), now);
+    assert.equal(codexHeldUntil(), now + FIFTEEN_MINUTES);
+    noteUsage(limits({rateLimits: {spendControlReached: true, secondary: usedUp}}), now);
+    assert.equal(codexHeldUntil(), CODEX_RESETS_AT * 1000);
+    // Reached outweighs allowed, as it does for Codex's own client.
+    noteUsage(limits({
+        ordinaryUsageAllowed: true,
+        rateLimits: {rateLimitReachedType: 'workspace_member_credits_depleted'}
+    }), now);
+    assert.equal(codexHeldUntil(), now + FIFTEEN_MINUTES);
+    noteUsage(limits({ordinaryUsageAllowed: true}));
+});
+
+test('codexHeldUntil: when Codex does not say, the windows do, but they do not lift a hold Codex said before its time', () => {
+    // An older Codex, which leaves it out, and one that could not check the account.
+    noteUsage({rateLimits: {primary: usedUp}});
+    assert.equal(codexHeldUntil(), CODEX_RESETS_AT * 1000);
+    noteUsage(limits({ordinaryUsageAllowed: null, rateLimits: {primary: someLeft}}));
+    assert.equal(codexHeldUntil(), 0);
+
+    noteUsage(limits({ordinaryUsageAllowed: false, rateLimits: {primary: usedUp}}));
+    noteUsage(limits({ordinaryUsageAllowed: null, rateLimits: {primary: someLeft}}));
+    assert.equal(codexHeldUntil(), CODEX_RESETS_AT * 1000);
+
+    // Once its time has passed, the windows decide again.
+    const earlier = Date.now() - 2 * FIFTEEN_MINUTES;
+    noteUsage(limits({ordinaryUsageAllowed: false}), earlier);
+    noteUsage(limits({ordinaryUsageAllowed: null, rateLimits: {primary: someLeft}}));
     assert.equal(codexHeldUntil(), 0);
 });
 
@@ -65,7 +112,12 @@ test('signedInAs: who, and the plan; an API key; no one', () => {
 });
 
 test('signedInAs: Amazon Bedrock and Google Cloud by name, and a way newer than the harness not taken for ChatGPT', () => {
-    const bedrock = {account: {type: 'amazonBedrock', usesCodexManagedCredentials: true}} satisfies PartOf<GetAccountResponse>;
+    const bedrock = {
+        account: {
+            type: 'amazonBedrock',
+            usesCodexManagedCredentials: true
+        }
+    } satisfies PartOf<GetAccountResponse>;
     assert.equal(signedInAs(bedrock), 'Using Amazon Bedrock');
     assert.equal(signedInAs({account: {type: 'gcp'}} satisfies PartOf<GetAccountResponse>), 'Using Google Cloud');
     assert.equal(signedInAs({account: {type: 'somewhereNewer', email: 'someone@example.com'}}), 'Signed in');
