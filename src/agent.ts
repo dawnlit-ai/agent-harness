@@ -3,9 +3,9 @@ import type { AgentId, AgentModel, UsageWindow } from './types.js';
 
 /**
  * One agent CLI, as the harness is taught it: how to find it, ask how it
- * stands, list its models and usage, and read its runs. Claude Code and agy are
- * written as these, and an app adds its own beside them the same way, so every
- * agent is found, checked and read through the same calls and events.
+ * stands, list its models and usage, and read its runs. Claude Code, agy and
+ * Codex are written as these, and an app adds its own beside them the same way,
+ * so every agent is found, checked and read through the same calls and events.
  *
  * Only `id`, `name` and `check` are needed. The harness does what every agent
  * shares: looking where the app's settings say and else where it is installed,

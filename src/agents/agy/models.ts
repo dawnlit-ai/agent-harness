@@ -16,7 +16,7 @@ const LEVEL_SUFFIX = new RegExp(`^(.+)-(${AGY_LEVELS.join('|')})$`, 'i');
 /** "Gemini 4 Argon (High)" and "Claude Sonnet 5.5 (High)" name the level too. */
 const LEVEL_IN_NAME = /\s*\([^)]*\)\s*$/;
 
-/** agy's coordinating models take no level, whatever their id ends with. */
+/** An Orchestrator's id, or another coordinating model's. */
 const COORDINATOR = /orchestrator|coordinator/i;
 
 /**
@@ -75,9 +75,8 @@ export function parseAgyModels(output: string): AgentModel[] {
  * "Orchestrator", in the place agy lists the first: as agy's /model shows them.
  * `Orchestrator (Neon)`, `(Carbon)` and `(Argon)` plan with the planner set by
  * `agyOrchestrator`, or agy's default one when none is, whichever is started,
- * so which one runs does not matter. The entry's id is `chosen`
- * when that is one of them, so a stored choice stays chosen, else the first agy
- * lists.
+ * so which one runs does not matter. The entry's id is `chosen` when that is one
+ * of them, so a stored choice stays chosen, else the first agy lists.
  */
 export function agyModelChoices(models: readonly AgentModel[], chosen = ''): AgentModel[] {
     const orchestrators = models.filter((m) => isAgyOrchestrator(m.id));
@@ -174,7 +173,7 @@ function levelFor(model: AgentModel, ...wanted: string[]): string {
  * against the models agy lists: an id stored with its level, as
  * `<id>-<level>`, is split into the two, and an effort the model does not take
  * is dropped rather than handed to agy to refuse. A model that must be given a
- * level and was chosen without one it takes runs at `medium`, or at its only one.
+ * level and was chosen without one it takes runs at `medium`, or else its lowest.
  * With no models to go by, the choice goes as it is.
  */
 export function resolveAgyChoice(model: string, effort: string, models: readonly AgentModel[]): AgyChoice {

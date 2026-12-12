@@ -39,7 +39,7 @@ export interface AgentResult {
     costUsd?: number;
     /** agy's and a resumed Codex thread's count the whole conversation, not this turn alone. */
     usage?: AgentUsage;
-    /** What the agent's own permission settings refused: the tool for Claude, the kind of action (`mcp`) for agy. */
+    /** What the agent's own permission settings refused: the tool for Claude, the kind of action (`mcp`) for agy. Codex lists none: a call it declined ends as a failed tool result. */
     denied: { action: string; displayName?: string }[];
 }
 
@@ -59,8 +59,8 @@ export type AgentEvent =
      * A block growing as the model writes it: `text` is all of it so far, so the
      * first delta's `text` is the delta. agy streams its replies; Claude its
      * thinking and a tool call's input as well; Codex none, as its replies come
-     * whole. `id` is the reply's, and for
-     * `tool-input` the call's, whose tool is `tool`.
+     * whole. `id` is the reply's, and for `tool-input` the call's, whose tool is
+     * `tool`.
      */
     | {
     type: 'delta';

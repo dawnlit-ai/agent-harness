@@ -3,7 +3,7 @@ import { asObject, isObject, type Loose } from '../../loose.js';
 
 /**
  * What Claude Code prints with `--output-format stream-json --verbose`, read into
- * the events both agents' readers give. Its lines are the Agent SDK's messages,
+ * the events every agent's reader gives. Its lines are the Agent SDK's messages,
  * so what `query()` yields reads the same:
  *
  *   {"type":"system","subtype":"init","session_id","model","cwd","tools","mcp_servers","skills",…}

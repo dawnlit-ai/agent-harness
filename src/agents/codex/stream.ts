@@ -104,7 +104,7 @@ function toolResult(item: Loose): { output: string; isError: boolean } {
     }
 }
 
-/** A reader for one run of `codex exec --json` (or `codex exec resume … --json`). Make one per run. */
+/** Reads one run of `codex exec --json` (or `codex exec resume … --json`). Make one for each run. */
 export function codexStreamReader(): CodexStreamReader {
     let sessionId = '';
     /** The latest reply: what the turn's result answers with. */

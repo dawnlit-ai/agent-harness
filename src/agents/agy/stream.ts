@@ -2,8 +2,8 @@ import type { AgentEvent, AgentResult, AgentStreamReader, AgentToolCall, AgentUs
 import { asObject } from '../../loose.js';
 
 /**
- * What agy prints with `--output-format stream-json`, read into the events both
- * agents' readers give. One JSON object a line:
+ * What agy prints with `--output-format stream-json`, read into the events every
+ * agent's reader gives. One JSON object a line:
  *
  *   {"event":"init","conversation_id":…,"init":{"model","cwd","tools","permission_mode"}}
  *   {"event":"step_update","step_update":{"step_index","state":"ACTIVE"|"DONE"|"ERROR","step_type",

@@ -173,7 +173,7 @@ export function signedInAs(result: Loose): string | null {
     return [who, typeof account.planType === 'string' ? account.planType : ''].filter(Boolean).join(' · ');
 }
 
-/** What `codex --version` says, without its name: "codex-cli 0.177.0" is 0.177.0. */
+/** The version `codex --version` gives after its name: "codex-cli <version>". */
 async function versionOf(exe: string, signal: AbortSignal): Promise<string | null> {
     const said: string[] = [];
     const exited = await runCommand(exe, ['--version'], {signal, onLine: (line) => said.push(line)});

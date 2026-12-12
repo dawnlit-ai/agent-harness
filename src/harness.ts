@@ -62,8 +62,9 @@ export interface AgentHarness {
 
     /**
      * When the usage limit the model draws on lifts, or 0 when it is free to go,
-     * as far as the agent last said. Claude's limit belongs to the login, so it
-     * holds every model alike; agy's belongs to a group of models.
+     * as far as the agent last said. Claude's limit belongs to the login and
+     * Codex's to the account, so each holds every model alike; agy's belongs to a
+     * group of models.
      */
     heldUntil(id: AgentId, model: string): number;
 
