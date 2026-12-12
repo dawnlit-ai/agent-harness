@@ -3,6 +3,8 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { GetAccountRateLimitsResponse, GetAccountResponse, ModelListResponse } from './codexAppServer.ts';
+
 export const isWindows = process.platform === 'win32';
 
 /** A fresh folder of the test's own. */
@@ -127,12 +129,18 @@ export function fakeAgy(dir: string, {
 /** When the account's limit comes back in the rate-limit fixture: 2099-01-01, in seconds. */
 export const CODEX_RESETS_AT = 4_070_908_800;
 
-/** What a signed-in Codex's app server answers, each by the method asked. */
+/** Some of what Codex's app server answers, at any depth, each field typed as Codex types it. */
+type PartOf<T> = T extends object ? { [K in keyof T]?: PartOf<T[K]> } : T;
+
+/**
+ * What a signed-in Codex's app server answers, each by the method asked:
+ * checked against its types, which `npm run codex-types` writes.
+ */
 export const CODEX_ANSWERS: Record<string, unknown> = {
     'account/read': {
         account: {type: 'chatgpt', email: 'someone@example.com', planType: 'plus', workspaceName: null},
         requiresOpenaiAuth: true,
-    },
+    } satisfies PartOf<GetAccountResponse>,
     'account/rateLimits/read': {
         ordinaryUsageAllowed: true,
         rateLimits: {
@@ -142,7 +150,7 @@ export const CODEX_ANSWERS: Record<string, unknown> = {
             secondary: {usedPercent: 100, windowDurationMins: 10_080, resetsAt: CODEX_RESETS_AT},
             planType: 'plus',
         },
-    },
+    } satisfies PartOf<GetAccountRateLimitsResponse>,
     'model/list': {
         data: [
             {
@@ -170,7 +178,7 @@ export const CODEX_ANSWERS: Record<string, unknown> = {
             {id: 'codex-auto-review', displayName: 'Codex Auto Review', hidden: true, supportedReasoningEfforts: []},
         ],
         nextCursor: null,
-    },
+    } satisfies PartOf<ModelListResponse>,
 };
 
 /** What the stand-in Codex prints, each a fixture unless given. */

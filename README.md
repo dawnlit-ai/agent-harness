@@ -62,6 +62,7 @@ npm install
 npm test          # build, typecheck the tests, then node --test
 npm run typecheck # the sources, the tests and the smoke script
 npm run smoke     # ask the agents installed here; nothing runs on a model
+npm run codex-types # the installed Codex's app-server types, which the tests' Codex answers are checked against
 ```
 
 The tests and the smoke script are TypeScript too, run as they are by Node's

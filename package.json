@@ -55,6 +55,7 @@
     "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.test.json",
     "test": "npm run build && tsc -p tsconfig.test.json && node --test \"test/*.test.ts\"",
     "smoke": "npm run build && node scripts/smoke.ts",
+    "codex-types": "npm run build && node scripts/codexTypes.ts",
     "prepare": "npm run build"
   },
   "peerDependencies": {
