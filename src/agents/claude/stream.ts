@@ -1,12 +1,5 @@
-import {
-    type AgentEvent,
-    type AgentResult,
-    type AgentStreamReader,
-    type AgentToolCall,
-    asObject,
-    isObject,
-    type Loose
-} from './events.js';
+import type { AgentEvent, AgentResult, AgentStreamReader, AgentToolCall } from '../../events.js';
+import { asObject, isObject, type Loose } from '../../loose.js';
 
 /**
  * What Claude Code prints with `--output-format stream-json --verbose`, read into

@@ -1,7 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
-import type { AgentDefinition } from './agent.js';
+import { delimiter, join } from 'node:path';
+import type { AgentDefinition } from '../agent.js';
 
 /**
  * Where an agent's CLI is on this computer, when the app does not name it. An
@@ -55,21 +55,4 @@ export function findAgent(
     const command = agent.command ?? agent.id;
     const own = agent.installPaths?.({home, env}) ?? [];
     return [...own, ...commonInstallPaths(command, home), ...onPath(command, env)].find(isFile) ?? null;
-}
-
-/**
- * What a launcher script npm wrote for a CLI starts: the program or `cli.js` it
- * names relative to its own folder, before passing its arguments on. Null when
- * the script is not one of npm's.
- */
-export function launcherTarget(script: string): string | null {
-    let text: string;
-    try {
-        text = readFileSync(script, 'utf8');
-    } catch {
-        return null;
-    }
-    // npm's shim for a package whose bin is a JavaScript file ends in `"%dp0%\node_modules\…\cli.js" %*`; for one whose bin is a program, in `"%~dp0\node_modules\…\claude.exe" %*`.
-    const named = [...text.matchAll(/"%~?dp0%?\\([^"]+)"\s+%\*/g)].at(-1)?.[1];
-    return named ? resolve(dirname(script), named) : null;
 }

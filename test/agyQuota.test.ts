@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { agyHeldUntil, agyQuotaGroup, noteQuota, quotaUsage, readQuota } from '../dist/agy.js';
+import { agyHeldUntil, agyQuotaGroup, noteQuota, quotaUsage, readQuota } from '../dist/agents/agy/quota.js';
 import { AGY_USAGE, USED_UP_UNTIL } from './support.ts';
 
 const groups = readQuota(AGY_USAGE);

@@ -1,11 +1,5 @@
-import {
-    type AgentEvent,
-    type AgentResult,
-    type AgentStreamReader,
-    type AgentToolCall,
-    type AgentUsage,
-    asObject
-} from './events.js';
+import type { AgentEvent, AgentResult, AgentStreamReader, AgentToolCall, AgentUsage } from '../../events.js';
+import { asObject } from '../../loose.js';
 
 /**
  * What agy prints with `--output-format stream-json`, read into the events both

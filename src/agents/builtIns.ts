@@ -1,9 +1,9 @@
-import type { AgentDefinition } from './agent.js';
-import { agyAgent } from './agy.js';
-import { claudeAgent } from './claude.js';
-import { codexAgent } from './codex.js';
-import { findAgent, type LocateOptions } from './locate.js';
-import type { BuiltInAgentId } from './types.js';
+import type { AgentDefinition } from '../agent.js';
+import { findAgent, type LocateOptions } from '../system/locate.js';
+import type { BuiltInAgentId } from '../types.js';
+import { agyAgent } from './agy/agent.js';
+import { claudeAgent } from './claude/agent.js';
+import { codexAgent } from './codex/agent.js';
 
 /** The agents every harness knows, in the order it lists them. */
 export const BUILT_IN_AGENTS: readonly AgentDefinition[] = [claudeAgent, agyAgent, codexAgent];

@@ -1,11 +1,18 @@
+import { isObject, type Loose } from '../../loose.js';
+
 /**
- * Codex's usage limit, as a run that stopped on it words it: "You've hit your
- * usage limit. Upgrade to Plus … or try again at 3:04 PM.", "… try again
- * later.", "Usage limit reached. …", or a workspace out of credits or over its
- * spend cap. Claude Code says "usage limit" too: read an error by the rules of
- * the agent that gave it.
+ * Codex's usage limit belongs to the account: once its app server says a window
+ * of it is used up, every model waits for it to come back. A run that stopped on
+ * it says so in its error, which is read here too.
  */
 
+/**
+ * How a run that stopped on the limit words it: "You've hit your usage limit.
+ * Upgrade to Plus … or try again at 3:04 PM.", "… try again later.", "Usage
+ * limit reached. …", or a workspace out of credits or over its spend cap.
+ * Claude Code says "usage limit" too: read an error by the rules of the agent
+ * that gave it.
+ */
 const LIMIT = /\bhit your usage limit\b|\breached your usage limit\b|\busage limit reached\b|\bout of credits\b|\bspend cap\b/i;
 
 /** "try again at 3:04 PM", "try again at Dec 11th, 2026 3:04 PM". */
@@ -59,4 +66,26 @@ function tryAgainAt(error: string, now: number): number | null {
     // "Dec 11th, 2026 3:04 PM": without the ordinal, a date Date reads.
     const at = Date.parse(said.replace(/(\d+)(st|nd|rd|th)\b/gi, '$1'));
     return Number.isNaN(at) ? null : at;
+}
+
+/** When the account's own limit comes back, while one of its windows is used up. */
+let heldUntil = 0;
+
+/**
+ * Notes from `account/rateLimits/read` whether the account's limit is used up
+ * and until when, for `codexHeldUntil`. A limit of one model's (it has a name of
+ * its own) holds only that model, so only the account's is noted.
+ */
+export function noteUsage(result: Loose): void {
+    const limit: unknown = result.rateLimits;
+    const windows = isObject(limit) ? [limit.primary, limit.secondary].filter(isObject) : [];
+    const back = windows
+        .filter((w) => Number(w.usedPercent) >= 100 && Number(w.resetsAt) > 0)
+        .map((w) => Number(w.resetsAt) * 1000);
+    heldUntil = back.length > 0 ? Math.max(...back) : 0;
+}
+
+/** When the account's limit comes back, or 0 when it has some left, as far as Codex last said. It holds every model alike. */
+export function codexHeldUntil(): number {
+    return heldUntil > Date.now() ? heldUntil : 0;
 }

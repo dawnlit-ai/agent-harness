@@ -1,10 +1,9 @@
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentCheck, AgentDefinition } from './agent.js';
-import { usageHeldUntil } from './claudeLimit.js';
-import { claudeStreamReader } from './claudeStream.js';
-import { agentEnv, isLauncherScript, runCommand } from './command.js';
-import { launcherTarget } from './locate.js';
-import { AGENT_NAMES, type AgentModel, type UsageWindow } from './types.js';
+import type { AgentCheck, AgentDefinition } from '../../agent.js';
+import { agentEnv, isLauncherScript, launcherTarget, runCommand } from '../../system/command.js';
+import { AGENT_NAMES, type AgentModel, type UsageWindow } from '../../types.js';
+import { usageHeldUntil } from './limit.js';
+import { claudeStreamReader } from './stream.js';
 
 /**
  * Claude Code, asked about itself through the Claude Agent SDK: its models, who

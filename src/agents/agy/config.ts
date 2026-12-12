@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join, sep } from 'node:path';
-import { pathSpellings } from './spellings.js';
+import { pathSpellings } from '../../system/spellings.js';
 
 /**
  * Where agy keeps its own files, and the rules its permission settings take —

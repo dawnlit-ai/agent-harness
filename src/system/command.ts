@@ -1,4 +1,6 @@
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withToolPath } from './toolPath.js';
 
@@ -24,6 +26,23 @@ export function agentEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessE
 
 /** A Windows launcher script, as npm installs a CLI: `claude.cmd`. */
 export const isLauncherScript = (exe: string): boolean => process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe);
+
+/**
+ * What a launcher script npm wrote for a CLI starts: the program or `cli.js` it
+ * names relative to its own folder, before passing its arguments on. Null when
+ * the script is not one of npm's.
+ */
+export function launcherTarget(script: string): string | null {
+    let text: string;
+    try {
+        text = readFileSync(script, 'utf8');
+    } catch {
+        return null;
+    }
+    // npm's shim for a package whose bin is a JavaScript file ends in `"%dp0%\node_modules\…\cli.js" %*`; for one whose bin is a program, in `"%~dp0\node_modules\…\claude.exe" %*`.
+    const named = [...text.matchAll(/"%~?dp0%?\\([^"]+)"\s+%\*/g)].at(-1)?.[1];
+    return named ? resolve(dirname(script), named) : null;
+}
 
 /**
  * An argument as cmd hands it on whole. cmd expands `%NAME%` even inside quotes,

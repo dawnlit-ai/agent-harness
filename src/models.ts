@@ -12,5 +12,5 @@ export {
     resolveAgyChoice,
     splitAgyModelId,
     splitAgyRoleName,
-} from './agyModels.js';
-export type { AgyChoice } from './agyModels.js';
+} from './agents/agy/models.js';
+export type { AgyChoice } from './agents/agy/models.js';

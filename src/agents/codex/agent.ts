@@ -3,12 +3,13 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { AgentCheck, AgentDefinition } from './agent.js';
-import { codexHome } from './codexConfig.js';
-import { codexStreamReader } from './codexStream.js';
-import { killTree, runCommand, spawnAgent } from './command.js';
-import { isObject, type Loose } from './events.js';
-import { AGENT_NAMES, type AgentModel, type UsageWindow } from './types.js';
+import type { AgentCheck, AgentDefinition } from '../../agent.js';
+import { isObject, type Loose } from '../../loose.js';
+import { killTree, runCommand, spawnAgent } from '../../system/command.js';
+import { AGENT_NAMES, type AgentModel, type UsageWindow } from '../../types.js';
+import { codexHome } from './config.js';
+import { codexHeldUntil, noteUsage } from './limit.js';
+import { codexStreamReader } from './stream.js';
 
 /**
  * The Codex CLI (`codex`), asked about itself through its app server (`codex
@@ -27,7 +28,8 @@ const CLIENT = {name: 'agent-harness', title: 'agent-harness', version: harnessV
 
 function harnessVersion(): string {
     try {
-        return String(createRequire(import.meta.url)('../package.json').version);
+        // From dist/agents/codex/, the package's own.
+        return String(createRequire(import.meta.url)('../../../package.json').version);
     } catch {
         return '0.0.0';
     }
@@ -160,28 +162,6 @@ export function readUsage(result: Loose): UsageWindow[] {
             resetsAt: resetsAt > 0 ? new Date(resetsAt * 1000).toISOString() : null,
         };
     }));
-}
-
-/** When the account's own limit comes back, while one of its windows is used up. */
-let heldUntil = 0;
-
-/**
- * Notes from `account/rateLimits/read` whether the account's limit is used up
- * and until when, for `codexHeldUntil`. A limit of one model's (it has a name of
- * its own) holds only that model, so only the account's is noted.
- */
-export function noteUsage(result: Loose): void {
-    const limit: unknown = result.rateLimits;
-    const windows = isObject(limit) ? [limit.primary, limit.secondary].filter(isObject) : [];
-    const back = windows
-        .filter((w) => Number(w.usedPercent) >= 100 && Number(w.resetsAt) > 0)
-        .map((w) => Number(w.resetsAt) * 1000);
-    heldUntil = back.length > 0 ? Math.max(...back) : 0;
-}
-
-/** When the account's limit comes back, or 0 when it has some left, as far as Codex last said. It holds every model alike. */
-export function codexHeldUntil(): number {
-    return heldUntil > Date.now() ? heldUntil : 0;
 }
 
 /** Who `account/read` says is signed in, or null when no one is. */

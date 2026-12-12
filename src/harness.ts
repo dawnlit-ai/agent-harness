@@ -1,8 +1,8 @@
 import type { AgentDefinition } from './agent.js';
-import { BUILT_IN_AGENTS } from './builtIns.js';
+import { BUILT_IN_AGENTS } from './agents/builtIns.js';
 import type { AgentStreamReader } from './events.js';
 import { type ListCache, listCache } from './listCache.js';
-import { findAgent } from './locate.js';
+import { findAgent } from './system/locate.js';
 import type { AgentId, AgentModel, AgentStatus, UsageWindow } from './types.js';
 
 /** What the harness takes from the app around it. */

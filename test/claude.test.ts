@@ -13,8 +13,8 @@ import {
     planUsage,
     sdkExecutable,
     signedInAs,
-} from '../dist/claude.js';
-import { holdUsage, usageHeldUntil, usageLimit, waitForUsage } from '../dist/claudeLimit.js';
+} from '../dist/agents/claude/agent.js';
+import { holdUsage, usageHeldUntil, usageLimit, waitForUsage } from '../dist/agents/claude/limit.js';
 import { createAgentHarness } from '../dist/index.js';
 import { isWindows, tempDir } from './support.ts';
 
@@ -74,7 +74,7 @@ test('claude: an app without the Agent SDK is told to install it', async () => {
     const dir = tempDir();
     cpSync(new URL('../dist', import.meta.url), join(dir, 'dist'), {recursive: true});
     writeFileSync(join(dir, 'package.json'), '{"type": "module"}');
-    const alone = await import(pathToFileURL(join(dir, 'dist', 'claude.js')).href) as typeof import('../dist/claude.js');
+    const alone = await import(pathToFileURL(join(dir, 'dist', 'agents', 'claude', 'agent.js')).href) as typeof import('../dist/agents/claude/agent.js');
     const check = await alone.claudeAgent.check(process.execPath, {signal: new AbortController().signal});
     assert.equal(check.ready, false);
     assert.equal(check.detail, CLAUDE_SDK_NOT_INSTALLED);

@@ -1,11 +1,5 @@
-import {
-    type AgentEvent,
-    type AgentStreamReader,
-    type AgentToolCall,
-    asObject,
-    isObject,
-    type Loose
-} from './events.js';
+import type { AgentEvent, AgentStreamReader, AgentToolCall } from '../../events.js';
+import { asObject, isObject, type Loose } from '../../loose.js';
 
 /**
  * What the Codex CLI prints with `codex exec --json`, read into the events every

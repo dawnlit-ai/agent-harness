@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { codexHeldUntil, noteUsage, readModels, readUsage, signedInAs } from '../dist/codex.js';
+import { readModels, readUsage, signedInAs } from '../dist/agents/codex/agent.js';
+import { codexHeldUntil, noteUsage } from '../dist/agents/codex/limit.js';
 import { CODEX_NOT_INSTALLED, codexAgent, createAgentHarness } from '../dist/index.js';
 import { CODEX_ANSWERS, CODEX_RESETS_AT, fakeCodex, isWindows, tempDir } from './support.ts';
 

@@ -1,4 +1,4 @@
-import type { AgentModel } from './types.js';
+import type { AgentModel } from '../../types.js';
 
 /**
  * agy's model ids, read and chosen between. Nothing here reaches Node, so a

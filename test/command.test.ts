@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { agentEnv, runCommand } from '../dist/command.js';
+import { agentEnv, runCommand } from '../dist/system/command.js';
 import { isWindows, tempDir } from './support.ts';
 
 const node = process.execPath;

@@ -12,7 +12,7 @@ import {
     resolveAgyChoice,
     splitAgyModelId,
     splitAgyRoleName,
-} from '../dist/agyModels.js';
+} from '../dist/agents/agy/models.js';
 import type { AgentModel } from '../dist/index.js';
 import { AGY_MODELS } from './support.ts';
 
@@ -222,9 +222,17 @@ test('splitAgyRoleName: nothing for a name no model goes by, an id, or an Orches
 });
 
 test('the models entry reaches no Node module, so a renderer can import it', () => {
-    for (const file of ['models.js', 'types.js', 'agyModels.js']) {
-        const source = readFileSync(new URL(`../dist/${file}`, import.meta.url), 'utf8');
+    // Each module it imports, and each of theirs in turn: every one of the package's own.
+    const seen = new Set<string>();
+    const visit = (url: URL): void => {
+        if (seen.has(url.href)) return;
+        seen.add(url.href);
+        const source = readFileSync(url, 'utf8');
         const imports = [...source.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
-        assert.ok(imports.every((i) => i.startsWith('./')), `${file} imports ${imports.join(', ')}`);
-    }
+        const file = url.pathname.split('/dist/').at(-1);
+        assert.ok(imports.every((i) => i.startsWith('.')), `${file} imports ${imports.join(', ')}`);
+        for (const i of imports) visit(new URL(i, url));
+    };
+    visit(new URL('../dist/models.js', import.meta.url));
+    assert.ok(seen.size > 1, 'models.js imports nothing');
 });
